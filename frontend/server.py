@@ -13,6 +13,7 @@ FRONTEND_ROUTES = {
     "/",
     "/dashboard",
     "/chat",
+    "/qa",
     "/truth-table",
     "/relation",
     "/knowledge-graph",
@@ -23,6 +24,9 @@ FRONTEND_ROUTES = {
     "/classes",
     "/exam",
     "/lesson-prep",
+    "/teacher-approval",
+    "/textbook-center",
+    "/tool-center",
     "/compliance",
     "/tools",
 }

@@ -25,7 +25,8 @@ function resolveApiBaseUrl() {
 }
 
 const tabRoutes = {
-  dashboard: "/",
+  home: "/",
+  dashboard: "/dashboard",
   chat: "/qa",
   graph: "/knowledge-graph",
   practice: "/practice",
@@ -42,19 +43,22 @@ const tabRoutes = {
 };
 
 const titles = {
-  dashboard: "个人学习仪表盘",
-  chat: "推理大拿 · 课程知识问答",
-  tools: "离散数学工具中心",
+  home: "首页",
+  dashboard: "个人仪表盘",
+  chat: "课程问答",
+  tools: "算法工具",
   graph: "离散数学知识图谱",
   practice: "自测练习",
-  learning: "学情分析",
-  companion: "学习陪伴",
+  learning: "个人学情",
+  companion: "今日学习",
   classes: "班级管理",
   exam: "在线考试",
-  lessonPrep: "教师智能备课",
-  textbook: "Web 交互式教材 5.0",
+  lessonPrep: "智能备课",
+  textbook: "交互式教材",
   teacherApproval: "教师审批",
 };
+
+const PUBLIC_TABS = new Set(["home", "graph"]);
 
 // 角色专属页：教师端不提供学生向页面，学生端不提供教师向页面。
 // 值 = 该角色访问时会被拦下的 tab。仅靠 data-role-only 隐藏导航是不够的——
@@ -581,14 +585,74 @@ const extendedToolConfigs = {
   },
 };
 
-document.querySelectorAll(".nav-item").forEach((item) => {
-  item.addEventListener("click", () => switchTab(item.dataset.tab));
+const navigationToggle = document.getElementById("toggleNavigationButton");
+navigationToggle.addEventListener("click", () => {
+  navigationToggle.setAttribute("aria-expanded", String(navigationToggle.getAttribute("aria-expanded") !== "true"));
 });
-window.addEventListener("popstate", () => switchTab(getTabFromLocation(), false));
+document.querySelectorAll(".nav-item").forEach((item) => {
+  item.addEventListener("click", async () => {
+    await initialSession;
+    if (switchTab(item.dataset.tab)) document.getElementById("pageTitle").focus({ preventScroll: true });
+  });
+});
+document.querySelectorAll("[data-site-tab]").forEach((item) => {
+  item.addEventListener("click", async (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    await initialSession;
+    const tab = item.dataset.siteTab;
+    if (switchTab(tab)) document.getElementById(tab === "home" ? "homeTitle" : "pageTitle").focus();
+  });
+});
+document.querySelectorAll("[data-auth-mode]").forEach((button) => {
+  button.addEventListener("click", async () => {
+    await initialSession;
+    if (!authState.user) showAuthGate({ mode: button.dataset.authMode });
+  });
+});
+window.addEventListener("popstate", async () => {
+  await initialSession;
+  pendingTextbookTarget = null;
+  closeAuthGate();
+  switchTab(getTabFromLocation(), false);
+});
+const authGate = document.getElementById("authGate");
+let pendingAuthTab = null;
+let pendingTextbookTarget = null;
+let practiceQuestionsRequest;
+let authRequest;
+let sessionEnded = false;
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted && sessionEnded) window.location.replace(tabRoutes.home);
+});
+document.getElementById("closeAuthButton").addEventListener("click", dismissAuthGate);
+authGate.addEventListener("cancel", (event) => {
+  event.preventDefault();
+  dismissAuthGate();
+});
+
+const truthInputs = [...document.querySelectorAll("[data-truth-input]")];
+truthInputs.forEach((button) => {
+  button.addEventListener("click", () => {
+    button.setAttribute("aria-pressed", String(button.getAttribute("aria-pressed") !== "true"));
+    const [p, q] = truthInputs.map((input) => input.getAttribute("aria-pressed") === "true");
+    const values = [p, q].map((value) => value ? "真" : "假");
+    truthInputs.forEach((input, index) => {
+      input.querySelector("[data-truth-value]").textContent = values[index];
+    });
+    const selectedRow = `${Number(p)}${Number(q)}`;
+    document.querySelectorAll("[data-truth-row]").forEach((row) => {
+      if (row.dataset.truthRow === selectedRow) row.setAttribute("aria-current", "true");
+      else row.removeAttribute("aria-current");
+    });
+    document.getElementById("homeTruthResult").textContent =
+      `P 为${values[0]}，Q 为${values[1]}，因此 P → Q 为${!p || q ? "真" : "假"}。`;
+  });
+});
 window.addEventListener("resize", () => extendedToolState.hasseChart?.resize());
 document.getElementById("reloadTextbookFrame")?.addEventListener("click", () => {
   const frame = document.getElementById("textbookFrame");
-  if (frame) frame.src = frame.src;
+  if (frame) frame.src = frame.dataset.src;
 });
 
 document.querySelectorAll(".sample-button").forEach((button) => {
@@ -754,11 +818,8 @@ document.querySelectorAll(".unified-tool-tab").forEach((button) => {
 document.getElementById("runExtendedToolButton").addEventListener("click", runExtendedTool);
 
 updateMatrixPreview();
-loadPracticeQuestions();
-renderDashboard();
 selectExtendedTool(extendedToolState.current);
 selectUnifiedTool(unifiedToolState.current);
-switchTab(getTabFromLocation(), false);
 
 // ⚠️ 演示账号口令写在静态文件里 = 等于公开。这三个账号只用于评委演示：
 //    都是普通 student / teacher（**没有任何管理员权限**），也不要往里放真实教学数据。
@@ -786,7 +847,7 @@ async function loginDemoAccount(demoUserId) {
   return data.user;
 }
 
-bootstrapApp();
+const initialSession = bootstrapApp();
 
 async function bootstrapApp() {
   // 演示/截图模式：?demo=<用户ID> 以演示账户**真实登录**进应用（评委演示也方便）。
@@ -800,10 +861,11 @@ async function bootstrapApp() {
     try {
       await loginDemoAccount(demoUserId);
     } catch (error) {
-      showAuthGate(`演示账户 ${demoUserId} 登录失败：${error.message}`);
+      showAuthGate({ tab: getTabFromLocation(), message: `演示账户 ${demoUserId} 登录失败：${error.message}` });
       return;
     }
-    await startAuthenticatedApp();
+    const demoTab = getTabFromLocation();
+    startAuthenticatedApp(demoTab === "home" ? "dashboard" : demoTab, false);
     // 演示/截图模式：?ask=问题 自动在 RAG 问答中发送（真实问答，用于截图）
     const askQuestion = demoParams.get("ask");
     if (askQuestion) {
@@ -819,19 +881,27 @@ async function bootstrapApp() {
   }
   const restored = await restoreAuthSession();
   if (!restored) {
-    showAuthGate();
+    switchTab(getTabFromLocation(), false);
     return;
   }
-  await startAuthenticatedApp();
+  startAuthenticatedApp(getTabFromLocation(), false);
 }
 
-async function startAuthenticatedApp() {
+function startAuthenticatedApp(tab, updateHistory) {
   applyAuthenticatedUser();
-  await Promise.allSettled([
-    checkStatus(),
-    loadLearningReport({ silent: true }),
-  ]);
-  switchTab(getTabFromLocation(), false);
+  switchTab(tab, updateHistory);
+  checkStatus();
+  if (graphState.loaded) {
+    refreshGraphMastery().then(() => {
+      if (getTabFromLocation() !== "graph") return;
+      renderKnowledgeGraph();
+      const node = graphState.selectedNode;
+      if (node) {
+        renderGraphNodeLearning(node);
+        loadRecommendedQuestions(node);
+      }
+    });
+  }
 }
 
 async function restoreAuthSession() {
@@ -849,17 +919,36 @@ async function restoreAuthSession() {
   }
 }
 
-function showAuthGate(message = "") {
-  document.getElementById("authGate").hidden = false;
-  document.getElementById("appLayout").hidden = true;
-  setAuthStatus(message);
+function showAuthGate({ tab = null, mode = "login", message = "" } = {}) {
+  pendingAuthTab = tab;
+  setAuthMode(mode);
+  if (message) setAuthStatus(message, "error");
+  if (!authGate.open) authGate.showModal();
+  authGate.querySelector("form:not([hidden]) input").focus();
+}
+
+function closeAuthGate() {
+  pendingAuthTab = null;
+  authRequest?.abort();
+  if (authGate.open) authGate.close();
+}
+
+function dismissAuthGate() {
+  const returnHome = !PUBLIC_TABS.has(getTabFromLocation());
+  pendingTextbookTarget = null;
+  closeAuthGate();
+  if (returnHome) {
+    window.history.replaceState({ tab: "home" }, "", tabRoutes.home);
+    switchTab("home", false);
+    document.getElementById("homeTitle").focus();
+  }
 }
 
 function applyAuthenticatedUser() {
   const user = authState.user;
   if (!user) return;
-  document.getElementById("authGate").hidden = true;
-  document.getElementById("appLayout").hidden = false;
+  document.querySelectorAll("[data-account-only]").forEach((element) => { element.hidden = false; });
+  document.querySelectorAll("[data-guest-only], [data-auth-mode]").forEach((element) => { element.hidden = true; });
   document.getElementById("currentUserName").textContent = user.name;
   document.getElementById("currentUserRole").textContent = formatRole(user.role);
   // 取元素后判空：万一只换了 app.js 没同步换 index.html（部署失误），
@@ -889,10 +978,13 @@ function setAuthMode(mode) {
   document.getElementById("registerForm").hidden = isLogin;
   document.getElementById("showLoginButton").classList.toggle("active", isLogin);
   document.getElementById("showRegisterButton").classList.toggle("active", !isLogin);
-  document.getElementById("showLoginButton").setAttribute("aria-selected", String(isLogin));
-  document.getElementById("showRegisterButton").setAttribute("aria-selected", String(!isLogin));
+  document.getElementById("showLoginButton").setAttribute("aria-pressed", String(isLogin));
+  document.getElementById("showRegisterButton").setAttribute("aria-pressed", String(!isLogin));
   document.getElementById("authTitle").textContent = isLogin ? "登录学习空间" : "创建学习账户";
-  document.getElementById("authSubtitle").textContent = isLogin ? "使用你的账户继续上次学习。" : "选择真实身份，系统会准备对应工作空间。";
+  const feature = titles[pendingAuthTab];
+  document.getElementById("authSubtitle").textContent = feature && !PUBLIC_TABS.has(pendingAuthTab)
+    ? `${isLogin ? "登录" : "注册"}后进入「${feature}」。`
+    : isLogin ? "登录后可访问工作台与学习记录。" : "选择学生或教师身份。";
   setAuthStatus("");
 }
 
@@ -917,6 +1009,9 @@ async function registerAccount(event) {
 }
 
 async function submitAuth(path, payload, form) {
+  if (authRequest && !authRequest.signal.aborted) return;
+  const request = new AbortController();
+  authRequest = request;
   const submitButton = form.querySelector('button[type="submit"]');
   submitButton.disabled = true;
   setAuthStatus("正在连接账户服务...", "loading");
@@ -925,29 +1020,37 @@ async function submitAuth(path, payload, form) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
+      signal: request.signal,
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(readApiError(data, `请求失败（${response.status}）`));
+    if (request.signal.aborted) return;
+    if (!response.ok || !data.token || !data.user) throw new Error(readApiError(data, `请求失败（${response.status}）`));
     authState.token = data.token;
     authState.user = data.user;
     localStorage.setItem(AUTH_TOKEN_KEY, data.token);
+    const destination = pendingAuthTab || getTabFromLocation();
+    const currentTab = getTabFromLocation();
+    const nextTab = destination === "home" ? "dashboard" : destination;
+    authRequest = null;
+    closeAuthGate();
+    form.reset();
     setAuthStatus("");
-    await startAuthenticatedApp();
+    startAuthenticatedApp(nextTab, nextTab !== currentTab);
+    document.getElementById("pageTitle").focus();
   } catch (error) {
-    setAuthStatus(error.message, "error");
+    if (!request.signal.aborted) setAuthStatus(error.message, "error");
   } finally {
+    if (authRequest === request) authRequest = null;
     submitButton.disabled = false;
   }
 }
 
 function logoutAccount() {
-  clearInterval(examState.timer);
+  sessionEnded = true;
   clearAuthSession();
-  classState.studentClass = null;
-  classState.teacherClasses = [];
-  examState.available = [];
-  setAuthMode("login");
-  showAuthGate("已安全退出当前账户。");
+  switchTab("home", false);
+  // 重新加载公开首页，让问答、考试和学情页面的内存状态随文档一起释放。
+  window.location.replace(tabRoutes.home);
 }
 
 function clearAuthSession() {
@@ -990,14 +1093,14 @@ function selectUnifiedTool(toolName) {
 }
 
 function switchTab(tabName, updateHistory = true) {
-  if (!titles[tabName]) tabName = "dashboard";
+  if (!Object.hasOwn(tabRoutes, tabName)) tabName = "home";
+  if (!authState.user && !PUBLIC_TABS.has(tabName)) {
+    // 打开的公开页面留在弹窗后方；从书签访问受限页面时以首页作为背景。
+    showAuthGate({ tab: tabName });
+    return false;
+  }
 
-  // 角色准入：classState.role 在登录态就绪前为 null（模块加载期那次 switchTab），
-  // 此时不拦截；applyAuthenticatedUser() 设好角色后会再调一次，那时才真正生效。
-  // 教师审批页仅超级管理员可见。直链、popstate 与页面内按钮都能走到这里，
-  // 所以准入判断必须写在 switchTab 里，光靠导航项 hidden 不够。
-  // authState.user 判空是必需的：登录态恢复前的那次 switchTab 读不到 role，
-  // 不判空就会把深链 rewrite 成首页（详见 patch_frontend.py 第 11 条注释）。
+  // 页面导航和历史记录都经过这里，角色限制同时适用于侧栏和直链。
   if (tabName === "teacherApproval" && authState.user && authState.user.role !== "admin") {
     window.history.replaceState({ tab: "dashboard" }, "", tabRoutes.dashboard);
     tabName = "dashboard";
@@ -1012,11 +1115,31 @@ function switchTab(tabName, updateHistory = true) {
     updateHistory = false;
   }
 
-  document.querySelectorAll(".nav-item").forEach((item) => item.classList.remove("active"));
+  const home = tabName === "home";
+  navigationToggle.setAttribute("aria-expanded", "false");
+  document.getElementById("siteHome").hidden = !home;
+  document.getElementById("appLayout").hidden = home;
+  if (updateHistory && window.location.pathname !== tabRoutes[tabName]) {
+    window.history.pushState({ tab: tabName }, "", tabRoutes[tabName]);
+    window.scrollTo(0, 0);
+  }
+  if (home) return true;
+
+  if (!updateHistory) {
+    const path = window.location.pathname.replace(/\/$/, "");
+    if (path === "/grading") practiceState.mode = "grading";
+    if (path === "/truth-table") selectUnifiedTool("truth");
+    if (path === "/relation") selectUnifiedTool("relation");
+  }
+
+  document.querySelectorAll(".nav-item").forEach((item) => {
+    const active = item.dataset.tab === tabName;
+    item.classList.toggle("active", active);
+    if (active) item.setAttribute("aria-current", "page");
+    else item.removeAttribute("aria-current");
+  });
   document.querySelectorAll(".panel").forEach((panel) => panel.classList.remove("active"));
 
-  const navItem = document.querySelector(`[data-tab="${tabName}"]`);
-  if (navItem) navItem.classList.add("active");
   const panel = document.getElementById(tabName);
   if (panel) panel.classList.add("active");
   const pageTitle = document.getElementById("pageTitle");
@@ -1025,10 +1148,6 @@ function switchTab(tabName, updateHistory = true) {
       ? TEACHER_TITLES[tabName]
       : titles[tabName];
   }
-  if (updateHistory && window.location.pathname !== tabRoutes[tabName]) {
-    window.history.pushState({ tab: tabName }, "", tabRoutes[tabName]);
-  }
-
   if (tabName === "graph") {
     loadKnowledgeGraph();
     setTimeout(() => graphState.chart?.resize(), 0);
@@ -1068,6 +1187,7 @@ function switchTab(tabName, updateHistory = true) {
   }
   if (tabName === "companion") loadCompanionWorkspace();
   if (tabName === "practice") {
+    if (!practiceQuestionsRequest) practiceQuestionsRequest = loadPracticeQuestions();
     syncPracticeModePanels();
     if (practiceState.mode === "grading") {
       loadGradingQuestions();
@@ -1080,23 +1200,23 @@ function switchTab(tabName, updateHistory = true) {
   if (tabName === "teacherApproval") loadPendingTeachers();
   if (tabName === "exam") loadExamWorkspace();
   if (tabName === "lessonPrep") loadLessonPrepWorkspace();
+  if (tabName === "textbook") {
+    const frame = document.getElementById("textbookFrame");
+    if (!frame.hasAttribute("src")) frame.src = frame.dataset.src;
+    if (pendingTextbookTarget) {
+      navigateTextbookWithRetry(pendingTextbookTarget);
+      pendingTextbookTarget = null;
+    }
+  }
+  return true;
 }
 
 function getTabFromLocation() {
   const path = window.location.pathname.replace(/\/$/, "") || "/";
-  if (path === "/grading") {
-    practiceState.mode = "grading";
-    return "practice";
-  }
-  if (path === "/truth-table") {
-    selectUnifiedTool("truth");
-    return "tools";
-  }
-  if (path === "/relation") {
-    selectUnifiedTool("relation");
-    return "tools";
-  }
-  return Object.entries(tabRoutes).find(([, route]) => route === path)?.[0] || "dashboard";
+  if (path === "/grading") return "practice";
+  if (["/truth-table", "/relation", "/tools"].includes(path)) return "tools";
+  if (path === "/chat") return "chat";
+  return Object.entries(tabRoutes).find(([, route]) => route === path)?.[0] || "home";
 }
 
 async function checkStatus() {
@@ -2273,11 +2393,13 @@ function buildStaticRelationGraphOption() {
         if (params.dataType === "edge") {
           return data.relationLabel || data.label?.formatter || "";
         }
+        const typeLabel = getTypeLabel(data.rawType || data.type);
+        if (!authState.user) return `${data.name}<br>${typeLabel}`;
         const rawNode = graphState.nodeIndex.get(data.id);
         const mastery = getNodeMastery(rawNode);
         const status = getMasteryStatus(mastery);
         const level = Number(mastery?.level ?? mastery?.mastery_level ?? 0);
-        return `${data.name}<br>${getTypeLabel(data.rawType || data.type)} · ${getMasteryLabel(status, level)}`;
+        return `${data.name}<br>${typeLabel} · ${getMasteryLabel(status, level)}`;
       },
     },
     legend: {
@@ -2790,11 +2912,12 @@ function setGraphView(view) {
   });
 
   const hint = document.getElementById("graphViewHint");
-  hint.textContent = view === "tree"
-    ? "思维导图按课程顺序展示层级；点击模块或子概念可继续展开。"
-    : view === "fusion"
-      ? "按章节逐级聚焦教材知识点，并同步显示平台掌握状态；选择知识点后可查看内容与推荐练习。"
-      : "关系图采用固定分层布局；填充色表示内容类型，边框色表示掌握状态，橙色虚线表示前置知识流向。";
+  const hints = {
+    tree: "按课程顺序查看知识层级，点击模块或概念可继续展开。",
+    fusion: "按章节浏览教材知识点，选择知识点可查看内容。",
+    force: "节点填充色表示内容类型，橙色虚线表示前置知识关系。",
+  };
+  hint.textContent = hints[view];
   document.querySelector(".graph-legend .dependency").hidden = view !== "force";
   renderKnowledgeGraph();
 }
@@ -2886,9 +3009,9 @@ async function renderFusionGraph() {
     const points = (item.points || []).map((point) => point.title).filter(Boolean);
     return `
       <button type="button" class="fusion-kp-card ${status}" data-fusion-kp="${escapeHtml(item.id)}">
-        <span class="fusion-status-dot"></span>
+        ${authState.user ? '<span class="fusion-status-dot"></span>' : ""}
         <span class="fusion-kp-copy"><strong>${escapeHtml(item.title || item.id)}</strong><small>${escapeHtml(points.slice(0, 3).join(" · ") || "教材知识点")}</small></span>
-        <span class="mastery-badge ${status}">${escapeHtml(getMasteryLabel(status, level))}</span>
+        ${authState.user ? `<span class="mastery-badge ${status}">${escapeHtml(getMasteryLabel(status, level))}</span>` : ""}
       </button>`;
   }).join("");
 
@@ -2899,7 +3022,7 @@ async function renderFusionGraph() {
     <div class="fusion-browser">
       <section class="fusion-column fusion-chapters"><header><strong>章节</strong><span>${chapters.length}</span></header><div>${chapterButtons}</div></section>
       <section class="fusion-column fusion-sections"><header><strong>小节</strong><span>${sections.length}</span></header><div>${sectionButtons || '<p class="empty-state">本章暂无小节</p>'}</div></section>
-      <section class="fusion-column fusion-kps"><header><strong>教材知识点与平台学情</strong><span>${(section.kps || []).length}</span></header><div>${knowledgeButtons || '<p class="empty-state">本节暂无知识点</p>'}</div></section>
+      <section class="fusion-column fusion-kps"><header><strong>${authState.user ? "教材知识点与平台学情" : "教材知识点"}</strong><span>${(section.kps || []).length}</span></header><div>${knowledgeButtons || '<p class="empty-state">本节暂无知识点</p>'}</div></section>
     </div>`;
 
   container.querySelectorAll("[data-fusion-chapter]").forEach((button) => {
@@ -2911,7 +3034,7 @@ async function renderFusionGraph() {
 
       // 跳转到该章第一节
       const chapter = chapters[chapterIndex];
-      if (chapter && chapter.sections && chapter.sections[0]) {
+      if (authState.user && chapter?.sections?.[0]) {
         openTextbookSection(chapter.sections[0].id);
       }
     });
@@ -2924,7 +3047,7 @@ async function renderFusionGraph() {
 
       // 跳转到该小节
       const section = sections[sectionIndex];
-      if (section && section.id) {
+      if (authState.user && section?.id) {
         openTextbookSection(section.id);
       }
     });
@@ -2957,6 +3080,9 @@ function showGraphNodeDetail(node) {
   document.getElementById("graphDetailTitle").textContent = node.name || "知识图谱";
   const linksEl = document.getElementById("graphDetailLinks");
   const tasksEl = document.getElementById("graphDetailTasks");
+  const textbookLink = document.getElementById("graphTextbookLink");
+  textbookLink.hidden = true;
+  textbookLink.replaceChildren();
   if (node.level === "overview") {
     // overview 模式只显示标题，不显示任何内部实现/调用细节的占位文字。
     linksEl.hidden = true;
@@ -2969,7 +3095,7 @@ function showGraphNodeDetail(node) {
   // 强定义 / 学情追踪 卡片：点击非根节点时展开。
   linksEl.hidden = false;
   linksEl.innerHTML = `<p class="muted-line">正在加载知识库内容…</p>`;
-  renderGraphNodeLearning(node);
+  if (authState.user) renderGraphNodeLearning(node);
 
   // 教材融合：显示教材跳转按钮
   // 场景1: 融合导航点击教材知识点 → node.id 包含 "teacher-kp-" 且有真实 kpId
@@ -2980,17 +3106,11 @@ function showGraphNodeDetail(node) {
     const kpId = teacherKpMatch[1];
     if (kpId && kpId.match(/^[KCS]\d+$/)) {
       // 有效的教材ID格式（K010101/C01/S0101）
-      renderTextbookButton(tasksEl, kpId, node.description || "");
-    } else {
-      tasksEl.hidden = true;
-      tasksEl.innerHTML = "";
+      renderTextbookButton(textbookLink, kpId, node.description || "");
     }
   } else if (node.nodeId) {
     // 平台图谱来源：查询映射
-    loadTextbookMappingForNode(node.nodeId, tasksEl);
-  } else {
-    tasksEl.hidden = true;
-    tasksEl.innerHTML = "";
+    loadTextbookMappingForNode(node.nodeId, textbookLink);
   }
 }
 
@@ -3009,9 +3129,11 @@ function renderTextbookButton(container, kpId, description) {
 }
 
 async function loadTextbookMappingForNode(nodeId, container) {
+  const node = graphState.selectedNode;
   try {
     const response = await fetch(`${KB_API_BASE_URL}/kb/node-textbook-mapping?node_id=${encodeURIComponent(nodeId)}`);
     const mapping = await response.json();
+    if (node !== graphState.selectedNode) return;
 
     if (mapping.found) {
       const buttonHtml = `
@@ -3026,6 +3148,7 @@ async function loadTextbookMappingForNode(nodeId, container) {
       container.innerHTML = "";
     }
   } catch (error) {
+    if (node !== graphState.selectedNode) return;
     console.warn("查询教材映射失败:", error);
     container.hidden = true;
     container.innerHTML = "";
@@ -3178,7 +3301,7 @@ function renderNodeLearningHtml(node, mastery) {
 }
 
 function recordLearningEvent(node) {
-  if (!node || node.level === "overview") {
+  if (!authState.user || !node || node.level === "overview") {
     return;
   }
 
@@ -4129,6 +4252,7 @@ async function fetchLearningReport(userId) {
 // 知识图谱节点颜色（getGraphNodeStyle -> getNodeMastery）依赖这个 Map。
 // loadLearningReport 会在学情页调用，graph 页没有入口，所以单独抽一个。
 async function refreshGraphMastery() {
+  if (!authState.user) return;
   const userId = getCurrentUserId();
   if (!userId) return;
   try {
@@ -4891,7 +5015,7 @@ function updateRoleInterface() {
 
   // 导航文案随角色变，避免出现「导航写个人仪表盘、面板写班级学情总览」的现场穿帮
   setTextById("navTitleDashboard", isTeacher ? "班级学情总览" : "个人仪表盘");
-  setTextById("navTitleLearning", isTeacher ? "班级学情分析" : "学情面板");
+  setTextById("navTitleLearning", isTeacher ? "班级学情分析" : "个人学情");
 
   // 教师审批页只对超级管理员出现（**不要**用 data-role-only：那套按 classState.role 比较，
   // 而 admin 在那个字段里是 "teacher"，会把这一页永久隐藏）
@@ -6876,6 +7000,7 @@ async function loadRecommendedLearningPath(report) {
 }
 
 async function loadRecommendedQuestions(node) {
+  if (!authState.user) return;
   const target = document.getElementById("graphRecommendedQuestions");
   const badge = document.getElementById("graphMasteryBadge");
   const button = document.getElementById("loadGraphRecommendationsButton");
@@ -7101,7 +7226,7 @@ function getGraphNodeStyle(node) {
   const mastery = getNodeMastery(node);
   const status = getMasteryStatus(mastery);
   return {
-    color: getMasteryColor(status),
+    color: authState.user ? getMasteryColor(status) : getNodeColor(node?.type),
     borderColor: status === "weak" ? "#8e211c" : "#ffffff",
     borderWidth: status === "weak" ? 3 : 1,
     shadowBlur: status === "weak" ? 12 : 4,
@@ -7564,8 +7689,6 @@ function navigateTextbookFrame({ sectionId, kpId } = {}) {
 }
 
 function navigateTextbookWithRetry(target) {
-  const textbookTab = document.querySelector('[data-tab="textbook"]');
-  if (textbookTab) textbookTab.click();
   let navigated = false;
   const attempt = () => {
     if (navigated) return;
@@ -7578,9 +7701,11 @@ function navigateTextbookWithRetry(target) {
 }
 
 window.openTextbookKP = function (kpId) {
-  navigateTextbookWithRetry({ kpId });
+  pendingTextbookTarget = { kpId };
+  switchTab("textbook");
 };
 
 window.openTextbookSection = function (secId) {
-  navigateTextbookWithRetry({ sectionId: secId });
+  pendingTextbookTarget = { sectionId: secId };
+  switchTab("textbook");
 };
