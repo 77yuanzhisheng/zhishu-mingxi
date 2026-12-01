@@ -28,6 +28,7 @@ router = APIRouter(prefix="/api/kb", tags=["KB-Structured"])
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 QUIZ_FILE = os.path.join(BASE_DIR, "data", "documents", "老师训练题库.json")
+QUIZ_NODE_MAPPING_FILE = os.path.join(BASE_DIR, "data", "documents", "老师训练题库_node_id.json")
 
 TYPE_NAMES = {"fill": "填空题", "calc": "计算与简答题", "proof": "证明题", "app": "应用题"}
 
@@ -191,21 +192,36 @@ def _load_quiz() -> List[Dict]:
     return data.get("exams", [])
 
 
+def _load_quiz_node_mapping() -> Dict:
+    try:
+        with open(QUIZ_NODE_MAPPING_FILE, encoding="utf-8") as f:
+            return json.load(f).get("questions", {})
+    except (OSError, ValueError) as exc:
+        logger.warning("老师训练题库 node 映射未就绪: %s", exc)
+        return {}
+
+
 @router.get("/structured-questions")
 def get_structured_questions(
     type: Optional[str] = None,
     kp: Optional[str] = None,
-    limit: int = 50,
+    limit: Optional[int] = 50,
 ) -> Dict:
     """返回结构化题目（题面/标准答案/知识点），供批阅引擎与前端使用。"""
     exams = _load_quiz()
+    node_mapping = _load_quiz_node_mapping()
     questions = []
     for exam in exams:
         for t, tname in TYPE_NAMES.items():
+            if type and t != type:
+                continue
             for idx, item in enumerate(exam.get(t, []), 1):
-                if type and t != type:
-                    continue
-                if kp and item.get("kp") != kp:
+                rubric_kp = item.get("kp", "")
+                mapping = node_mapping.get(f"{exam['id']}-{t}-{idx}", {})
+                if mapping.get("kp") not in (None, "", rubric_kp):
+                    mapping = {}
+                node_id = mapping.get("node_id") or rubric_kp
+                if kp and kp not in (rubric_kp, node_id):
                     continue
                 questions.append({
                     "id": f"e{exam['id']}_{t}_{idx}",
@@ -214,10 +230,11 @@ def get_structured_questions(
                     "type_name": tname,
                     "question": item["q"],
                     "answer": item["a"],
-                    "kp": item.get("kp", ""),
-                    "node_id": item.get("kp", ""),  # kp 即 leaf node_id，显式返回便于前端落库
+                    "kp": rubric_kp,
+                    "node_id": node_id,
+                    "node_mapping_kind": mapping.get("method"),
                     "fig": item.get("fig"),
-                    "grading_guide": GRADING_GUIDE.get(item.get("kp", "")),
+                    "grading_guide": GRADING_GUIDE.get(rubric_kp),
                 })
     questions = questions[:limit]
     return {

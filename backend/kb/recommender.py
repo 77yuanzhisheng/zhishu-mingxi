@@ -91,6 +91,11 @@ class QuestionRecommender:
         logger.info(f"加载题库映射: {len(self.questions)} 道题, "
                      f"{len(self.by_node)} 个知识点")
 
+    def questions_for_node(self, node_id: str) -> List[Dict]:
+        """Return the questions explicitly tagged with this node across all difficulties."""
+        self._ensure_loaded()
+        return self.by_node.get(node_id, [])
+
     def recommend(
         self,
         node_id: str,
@@ -113,9 +118,7 @@ class QuestionRecommender:
             - 还不够时补充 level-1 难度的题（基础区）
             - 难度范围 1-5
         """
-        self._ensure_loaded()
-
-        candidates = self.by_node.get(node_id, [])
+        candidates = self.questions_for_node(node_id)
         if types:
             # 题型过滤必须发生在下面「按难度分层」之前。
             # 若改成「先按难度取够 count 道再筛题型」：某知识点有 10 道概念题 + 4 道证明题时，
