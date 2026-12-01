@@ -2913,13 +2913,12 @@ if(location.search.indexOf('sst')>-1){
 (function(){
   "use strict";
 
-  var API_BASE = (function(){
-    try {
-      var o = window.location && window.location.origin;
-      if (o && o !== "null" && /^https?:\/\//.test(o)) return o.replace(/\/+$/, "");
-    } catch(e){}
-    return "";
-  })();
+  var page = window.location;
+  var onLoopback = /^https?:$/.test(page.protocol) && /^(localhost|127\.0\.0\.1)$/.test(page.hostname);
+  var localApi = onLoopback ? (new URLSearchParams(page.search).get("api") || "").trim() : "";
+  var API_BASE = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(localApi)
+    ? localApi
+    : page.origin;
 
   var TIMEOUT_MS = 45000;   /* 超时即 abort，绝不让气泡永远停在「思考中…」 */
   var TOKEN_KEY = "dm_auth_token";
@@ -2959,6 +2958,21 @@ if(location.search.indexOf('sst')>-1){
     var e = new Error("需要登录");
     e.kgAuth = true;
     return e;
+  }
+  function checkStaticPreview(response){
+    // Python 的静态预览服务器没有 POST 处理器，答疑请求会收到 501。
+    if (onLoopback && API_BASE === page.origin && response.status === 501){
+      var error = new Error("本地静态预览未接入答疑服务");
+      error.kgStaticPreview = true;
+      throw error;
+    }
+  }
+  function staticPreviewHtml(ctx){
+    var notice = '<p><strong>本地静态预览</strong> · 当前页面需要连接项目后端才能提交 AI 提问。</p>';
+    var meta = ctx && !ctx.question && ctx.kpId && kpMeta(ctx.kpId);
+    if (!meta) return notice;
+    var content = CONTENT[meta.sec.id]?.kps?.[ctx.kpId] || {};
+    return notice + '<p><strong>教材内置讲解</strong></p>' + demoAnswer(meta, content);
   }
   function persistSession(scopeId, sid){
     if (scopeId && typeof sid === "number" && isFinite(sid) && sid > 0) qaSessions[scopeId] = sid;
@@ -3104,6 +3118,7 @@ if(location.search.indexOf('sst')>-1){
       body: JSON.stringify(payload),
       signal: signal || undefined
     }).then(function(response){
+      checkStaticPreview(response);
       if (response.status === 401 || response.status === 403) throw authError();
       if (response.status === 404) return null;   /* 流式端点不在线上 → 退回非流式 */
       if (!response.ok) return null;
@@ -3127,6 +3142,7 @@ if(location.search.indexOf('sst')>-1){
       signal: (ctrl && ctrl.signal) || undefined
     }).then(function(r){
       stop();
+      checkStaticPreview(r);
       if (r.status === 401 || r.status === 403) throw authError();
       return r.json().catch(function(){ return {}; }).then(function(data){
         if (!r.ok) throw new Error("问答请求失败");
@@ -3203,6 +3219,7 @@ if(location.search.indexOf('sst')>-1){
             }
             return fallbackRoute(payload, token);   /* 一个字都没吐出来 → 退回非流式 */
           }, function(err){
+            if (err && err.kgStaticPreview) throw err;
             if (err && err.kgAuth) return settle(LOGIN_HTML);
             if (err && err.kgTerminal) return terminalHtml(err);
             if (streamed) return terminalHtml(err);  /* 已吐过半截：不再发第二次请求 */
@@ -3210,6 +3227,7 @@ if(location.search.indexOf('sst')>-1){
           });
       });
     }).catch(function(err){
+      if (err && err.kgStaticPreview) return settle(staticPreviewHtml(ctx));
       if (err && err.kgAuth) return settle(LOGIN_HTML);
       if (streamed) return terminalHtml(err);
       return settle(FAIL_HTML);
