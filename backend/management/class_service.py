@@ -9,7 +9,11 @@ from pathlib import Path
 
 from backend.learning.database import connection_scope, init_database
 from backend.learning.models import LearningReport
-from backend.learning.service import MODULE_PREFIXES, build_learning_reports
+from backend.learning.service import (
+    MODULE_PREFIXES,
+    build_learning_reports,
+    get_answer_events,
+)
 from backend.management.auth import (
     require_class,
     require_class_manager,
@@ -22,6 +26,8 @@ from backend.management.models import (
     ClassJoinResponse,
     ClassReportResponse,
     ClassStudent,
+    ClassStudentDetailResponse,
+    ClassStudentExamRecord,
     ClassStudentsResponse,
     LearningSummary,
     WeakNodeFrequency,
@@ -184,4 +190,87 @@ def get_class_report(requester_id: int, class_id: int, database_path=None):
         overall_accuracy=round(correct_row["correct"] / total_answers, 4) if total_answers else 0.0,
         weak_nodes=weak_nodes,
         students=students,
+    )
+
+
+def get_class_student_detail(
+    requester_id: int,
+    class_id: int,
+    student_id: int,
+    *,
+    event_limit: int = 20,
+    database_path=None,
+) -> ClassStudentDetailResponse:
+    """教师点开单个学生：个人学情报告 + 最近做题 + 考试记录。
+
+    权限是两层：
+    1. ``require_class_manager``：只有该班老师或 admin 能看；
+    2. 再校验目标学生**确实在这个班**——老师名下有多个班时，不能拿 A 班的
+       class_id 去读 B 班学生的数据。
+
+    报告复用 ``build_learning_reports``（与班级页、学生本人同一段组装代码），
+    所以教师看到的数字与学生本人看到的一致，不会出现两套算法。
+    """
+
+    init_database(database_path)
+    require_class_manager(requester_id, class_id, database_path)
+    limit = max(1, min(int(event_limit), 50))
+    with connection_scope(database_path) as connection:
+        class_row = require_class(connection, class_id)
+        student = require_user(connection, student_id)
+        if student["role"] != "student" or student["class_id"] != class_id:
+            raise ResourceNotFoundError("该学生不在本班级")
+        report = build_learning_reports(
+            connection, [student_id], include_details=True
+        )[student_id]
+        exam_rows = connection.execute(
+            """
+            SELECT e.id AS exam_id,
+                   e.title AS title,
+                   e.total_score AS exam_total,
+                   s.total_score AS score,
+                   s.status AS status,
+                   s.submitted_at AS submitted_at
+            FROM exam_submissions s
+            JOIN exams e ON e.id = s.exam_id
+            WHERE s.user_id = ? AND e.class_id = ?
+            ORDER BY s.submitted_at DESC, s.id DESC
+            LIMIT 10
+            """,
+            (student_id, class_id),
+        ).fetchall()
+
+    events = get_answer_events(
+        student_id, limit=limit, database_path=database_path
+    )
+    summary = LearningSummary(
+        practiced_nodes=int(report.summary.get("practiced_nodes", 0)),
+        mastered_nodes=int(report.summary.get("mastered_nodes", 0)),
+        weak_nodes=int(report.summary.get("weak_nodes", 0)),
+        total_answers=int(report.summary.get("total_answers", 0)),
+        overall_accuracy=float(report.summary.get("overall_accuracy", 0.0)),
+    )
+    return ClassStudentDetailResponse(
+        class_id=class_id,
+        class_name=class_row["name"],
+        student=ClassStudent(
+            user_id=student["id"],
+            name=student["name"],
+            role=student["role"],
+            learning_summary=summary,
+        ),
+        report=report,
+        answer_events=events.events,
+        answer_event_total=events.total,
+        exam_results=[
+            ClassStudentExamRecord(
+                exam_id=row["exam_id"],
+                title=row["title"],
+                score=row["score"],
+                total_score=row["exam_total"],
+                status=row["status"],
+                submitted_at=row["submitted_at"],
+            )
+            for row in exam_rows
+        ],
     )

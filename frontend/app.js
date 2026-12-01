@@ -108,6 +108,14 @@ const chatState = { sessionId: null };
 const agentState = { channel: "pending", fallbackReason: "" };
 const authState = { token: localStorage.getItem(AUTH_TOKEN_KEY) || "", user: null };
 const classState = { role: null, studentClass: null, teacherClasses: [], selectedClassId: null };
+// 教师端点学生后的个人学情抽屉：班级管理 / 班级学情两个入口共用。
+const studentDetailState = {
+  classId: null,
+  userId: null,
+  chart: null,
+  requestToken: null,
+  sourceTab: "",
+};
 // 教师端班级学情总览的状态（与学生端的 learningState 平行，互不影响）
 const teacherState = { report: null, classId: null, chart: null };
 // 教师端组卷的知识点选择器状态。必须声明在这里、而不是挨着 EXAM_NODE_QUESTION_COUNTS
@@ -666,6 +674,31 @@ const teacherDashboardRefreshButton = document.getElementById("teacherDashboardR
 if (teacherDashboardRefreshButton) {
   teacherDashboardRefreshButton.addEventListener("click", () => loadTeacherClassOverview());
 }
+// 教师端：学生个人学情抽屉（两个入口共用）与班级管理/班级学情互跳。
+// 新按钮一律判空：浏览器若缓存旧 index.html，这里会拿到 null，直接绑定会让整页白屏。
+for (const id of ["studentDetailClose", "studentDetailCloseBottom"]) {
+  document.getElementById(id)?.addEventListener("click", closeStudentDetail);
+}
+const studentDetailGoLearningButton = document.getElementById("studentDetailGoLearning");
+if (studentDetailGoLearningButton) {
+  studentDetailGoLearningButton.addEventListener("click", () => {
+    const targetTab = studentDetailState.sourceTab === "learning" ? "classes" : "learning";
+    closeStudentDetail();
+    switchTab(targetTab);
+  });
+}
+document.getElementById("goTeacherLearningFromClasses")?.addEventListener("click", () => switchTab("learning"));
+document.getElementById("goTeacherClassesFromLearning")?.addEventListener("click", () => switchTab("classes"));
+document.getElementById("classStudentList")?.addEventListener("click", handleStudentReportClick);
+document.getElementById("teacherStudentDetailList")?.addEventListener("click", handleStudentReportClick);
+document.getElementById("studentDetailOverlay")?.addEventListener("click", (event) => {
+  if (event.target === event.currentTarget) closeStudentDetail();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !document.getElementById("studentDetailOverlay")?.hidden) {
+    closeStudentDetail();
+  }
+});
 // 教师审批页：手动刷新（管理员可能开着页面等人注册）
 const teacherApprovalRefreshButton = document.getElementById("teacherApprovalRefresh");
 if (teacherApprovalRefreshButton) {
@@ -4928,7 +4961,6 @@ async function createClass(event) {
     classState.selectedClassId = data.class_id || data.id;
     document.getElementById("classNameInput").value = "";
     await loadClassWorkspace();
-    await loadTeacherClassDetails(classState.selectedClassId);
   } catch (error) {
     showClassError("teacherClassList", `创建失败：${error.message}`);
   }
@@ -4958,9 +4990,21 @@ async function loadClassWorkspace() {
     try {
       const data = await fetchApiJson(`/api/class/teacher/${userId}`);
       classState.teacherClasses = data.classes || [];
+      const classIds = classState.teacherClasses.map((item) => Number(item.class_id || item.id));
+      // 选班状态在两个入口之间共用：保持上次选中的班；第一次进入时默认选第一个班。
+      if (!classIds.includes(Number(classState.selectedClassId))) {
+        classState.selectedClassId = classIds[0] ?? null;
+      }
       renderClassList("teacherClassList", classState.teacherClasses, "教师", true);
       syncTeacherExamClasses();
-      if (!classState.teacherClasses.length) renderEmptyClassOverview();
+      if (!classState.teacherClasses.length) {
+        renderEmptyClassOverview();
+        return;
+      }
+      // 只在「班级管理」页自动展开学生名单；从班级学情页反向加载班级时不要重复请求。
+      if (document.getElementById("classes")?.classList.contains("active")) {
+        await loadTeacherClassDetails(classState.selectedClassId);
+      }
     } catch (error) {
       showClassError("teacherClassList", `班级读取失败：${error.message}`);
       renderEmptyClassOverview("教师班级数据暂不可用。");
@@ -4994,7 +5038,11 @@ function renderClassList(targetId, items, roleLabel, selectable = false) {
     return;
   }
   target.className = "data-list";
-  target.innerHTML = items.map((item) => `<article class="class-row"><div><strong>${escapeHtml(item.name || "未命名班级")}</strong><span>${escapeHtml(roleLabel)} · 邀请码 ${escapeHtml(item.invite_code || "--")}</span></div>${selectable ? `<button type="button" class="class-detail-button" data-class-id="${Number(item.class_id || item.id)}">查看学情</button>` : '<span class="source-badge synced">已同步</span>'}</article>`).join("");
+  target.innerHTML = items.map((item) => {
+    const id = Number(item.class_id || item.id);
+    const active = selectable && id === Number(classState.selectedClassId);
+    return `<article class="class-row${active ? " active" : ""}" data-class-id="${id}"><div><strong>${escapeHtml(item.name || "未命名班级")}</strong><span>${escapeHtml(roleLabel)} · 邀请码 ${escapeHtml(item.invite_code || "--")}</span></div>${selectable ? `<button type="button" class="class-detail-button" data-class-id="${id}">查看学情</button>` : '<span class="source-badge synced">已同步</span>'}</article>`;
+  }).join("");
   target.querySelectorAll(".class-detail-button").forEach((button) => {
     button.addEventListener("click", () => loadTeacherClassDetails(Number(button.dataset.classId)));
   });
@@ -5197,7 +5245,9 @@ function renderTeacherStudentList(students) {
     const accuracy = total ? `${Math.round(Number(summary.overall_accuracy || 0) * 100)}%` : "--";
     const badge = weakCount ? `薄弱 ${weakCount}` : total ? "状态良好" : "暂无答题";
     const badgeClass = weakCount ? "weak" : total ? "mastered" : "unlearned";
-    return `<article><div><strong>${escapeHtml(item.name || `用户 ${item.user_id}`)}</strong><span>答题 ${total} 次 · 正确率 ${accuracy} · 已练 ${Number(summary.practiced_nodes || 0)} 个 · 已掌握 ${Number(summary.mastered_nodes || 0)} 个知识点</span></div><span class="mastery-badge ${badgeClass}">${badge}</span></article>`;
+    const userId = Number(item.user_id || item.user?.id);
+    const name = item.name || item.user?.name || `用户 ${userId || "--"}`;
+    return `<article class="student-report-row" data-student-id="${Number.isFinite(userId) ? userId : ""}" data-student-name="${escapeHtml(name)}"><div><strong>${escapeHtml(name)}</strong><span>答题 ${total} 次 · 正确率 ${accuracy} · 已练 ${Number(summary.practiced_nodes || 0)} 个 · 已掌握 ${Number(summary.mastered_nodes || 0)} 个知识点</span></div><div class="student-report-actions"><span class="mastery-badge ${badgeClass}">${badge}</span><button type="button" class="ghost-button student-report-open">查看</button></div></article>`;
   }).join("");
 }
 
@@ -5301,6 +5351,13 @@ function restoreClassDetailsOnFailure(classId, overview, studentList) {
 
 async function loadTeacherClassDetails(classId) {
   classState.selectedClassId = classId;
+  // 高亮当前班（测试用的假 DOM 没有 querySelectorAll，所以用可选调用兜底）。
+  const classRows = document.querySelectorAll?.("#teacherClassList .class-row");
+  if (classRows) {
+    classRows.forEach((row) => {
+      row.classList.toggle("active", Number(row.dataset.classId) === Number(classId));
+    });
+  }
   // 连点同一个班：直接忽略，连面板都不重置（否则会把已经读出来的数字擦成「读取中」）。
   const previousRequest = teacherClassDetailsInFlight;
   if (previousRequest?.classId === classId) return;
@@ -5379,7 +5436,232 @@ function renderStudentReports(reports) {
   target.innerHTML = reports.map((item) => {
     const summary = item.learning_summary || item.summary || {};
     const weakCount = Number(summary.weak_nodes || 0);
-    return `<article><div><strong>${escapeHtml(item.name || item.user?.name || `用户 ${item.user_id || item.user?.id}`)}</strong><span>答题 ${Number(summary.total_answers || 0)} 次 · 正确率 ${Math.round(Number(summary.overall_accuracy || 0) * 100)}%</span></div><span class="mastery-badge ${weakCount ? "weak" : "mastered"}">${weakCount ? `薄弱 ${weakCount}` : "状态良好"}</span></article>`;
+    const userId = Number(item.user_id || item.user?.id);
+    const name = item.name || item.user?.name || `用户 ${userId || "--"}`;
+    return `<article class="student-report-row" data-student-id="${Number.isFinite(userId) ? userId : ""}" data-student-name="${escapeHtml(name)}"><div><strong>${escapeHtml(name)}</strong><span>答题 ${Number(summary.total_answers || 0)} 次 · 正确率 ${Math.round(Number(summary.overall_accuracy || 0) * 100)}%</span></div><div class="student-report-actions"><span class="mastery-badge ${weakCount ? "weak" : "mastered"}">${weakCount ? `薄弱 ${weakCount}` : "状态良好"}</span><button type="button" class="ghost-button student-report-open">查看</button></div></article>`;
+  }).join("");
+}
+
+// ==================== 教师端：学生个人学情抽屉 ====================
+// 班级管理页与班级学情页共用同一个抽屉：点学生 → 个人报告 + 最近做题 + 考试记录。
+
+function handleStudentReportClick(event) {
+  const row = event.target.closest?.("[data-student-id]");
+  if (!row) return;
+  const userId = Number(row.dataset.studentId);
+  if (!Number.isFinite(userId) || userId <= 0) return;
+  const sourceTab = event.currentTarget?.id === "teacherStudentDetailList" ? "learning" : "classes";
+  openStudentDetail(userId, row.dataset.studentName || "", sourceTab);
+}
+
+async function openStudentDetail(userId, name = "", sourceTab = "") {
+  const classId = Number(classState.selectedClassId || teacherState.classId);
+  const overlay = document.getElementById("studentDetailOverlay");
+  if (!classId || !overlay) return;
+
+  studentDetailState.classId = classId;
+  studentDetailState.userId = userId;
+  studentDetailState.sourceTab = sourceTab;
+  studentDetailState.requestToken = Symbol("studentDetail");
+  const token = studentDetailState.requestToken;
+
+  const status = document.getElementById("studentDetailStatus");
+  const body = document.getElementById("studentDetailBody");
+  setTextById("studentDetailTitle", name || "学生学情");
+  setTextById("studentDetailMeta", "正在读取…");
+  if (status) {
+    status.hidden = false;
+    status.className = "inline-status";
+    status.textContent = "正在读取学生学情、做题记录与考试记录…";
+  }
+  if (body) body.hidden = true;
+  overlay.hidden = false;
+  document.body.classList.add("student-detail-open");
+  const goButton = document.getElementById("studentDetailGoLearning");
+  if (goButton) {
+    goButton.textContent = sourceTab === "learning" ? "返回班级管理" : "查看班级学情";
+  }
+  document.getElementById("studentDetailClose")?.focus();
+
+  try {
+    const data = await fetchApiJson(
+      `/api/class/${classId}/students/${userId}/report?requester_id=${getCurrentUserId()}`
+    );
+    if (studentDetailState.requestToken !== token) return;
+    renderStudentDetail(data);
+    if (status) status.hidden = true;
+    if (body) body.hidden = false;
+  } catch (error) {
+    if (studentDetailState.requestToken !== token) return;
+    if (status) {
+      status.hidden = false;
+      status.className = "inline-status error-state";
+      status.textContent = `读取失败：${error.message}`;
+    }
+    setTextById("studentDetailMeta", "未读取到数据");
+  }
+}
+
+function closeStudentDetail() {
+  const overlay = document.getElementById("studentDetailOverlay");
+  if (!overlay) return;
+  overlay.hidden = true;
+  document.body.classList.remove("student-detail-open");
+  if (studentDetailState.chart) {
+    studentDetailState.chart.dispose();
+    studentDetailState.chart = null;
+  }
+  studentDetailState.requestToken = null;
+  studentDetailState.userId = null;
+}
+
+function studentDetailNodeName(nodeId) {
+  return NODE_NAME_FALLBACKS[nodeId] || findNodeName(nodeId) || nodeId || "未知知识点";
+}
+
+function studentDetailBadgeClass(status) {
+  if (status === "薄弱") return "weak";
+  if (status === "掌握") return "mastered";
+  if (status === "理解中") return "learning";
+  return "unlearned";
+}
+
+function renderStudentDetail(data) {
+  const report = data.report || {};
+  const student = data.student || {};
+  const summary = report.summary || student.learning_summary || {};
+  setTextById("studentDetailTitle", student.name || "学生学情");
+  setTextById(
+    "studentDetailMeta",
+    `${data.class_name || "班级"} · 学生 ID ${student.user_id ?? "--"}`
+  );
+  setTextById("studentDetailAnswers", String(Number(summary.total_answers || 0)));
+  setTextById(
+    "studentDetailAccuracy",
+    Number(summary.total_answers || 0)
+      ? `${Math.round(Number(summary.overall_accuracy || 0) * 100)}%`
+      : "--"
+  );
+  setTextById("studentDetailPracticed", String(Number(summary.practiced_nodes || 0)));
+  setTextById("studentDetailWeakCount", String(Number(summary.weak_nodes || 0)));
+
+  renderStudentDetailRadar(report.radar_data);
+  renderStudentDetailNodes(report);
+  renderStudentDetailEvents(data);
+  renderStudentDetailExams(data);
+}
+
+function renderStudentDetailRadar(radarData) {
+  const box = document.getElementById("studentDetailRadar");
+  if (!box) return;
+  if (studentDetailState.chart) {
+    studentDetailState.chart.dispose();
+    studentDetailState.chart = null;
+  }
+  const stats = (Array.isArray(radarData) ? radarData : []).map((item) => ({
+    name: item.module || "未命名模块",
+    value: Number(item.value ?? 0),
+    level: Number(item.average_level ?? 0),
+    practiced: Number(item.practiced_nodes ?? 0),
+  }));
+  if (!stats.length || !stats.some((item) => item.practiced > 0)) {
+    box.textContent = "该生暂无练习记录，模块掌握度暂无法计算。";
+    return;
+  }
+  if (!window.echarts) {
+    box.textContent = "图表库未加载，无法绘制个人雷达图。";
+    return;
+  }
+  box.innerHTML = "";
+  studentDetailState.chart = echarts.init(box);
+  studentDetailState.chart.setOption({
+    tooltip: {
+      formatter: (params) => {
+        const item = stats[params.dataIndex];
+        return `${item.name}<br>掌握度：${item.value}%<br>平均等级：${item.level}/4<br>已练知识点：${item.practiced}`;
+      },
+    },
+    radar: {
+      indicator: stats.map((item) => ({ name: item.name, max: 100 })),
+      radius: "64%",
+      splitNumber: 4,
+    },
+    series: [
+      {
+        type: "radar",
+        data: [
+          {
+            value: stats.map((item) => item.value),
+            name: "个人模块掌握度",
+            areaStyle: { color: "rgba(47,143,131,.2)" },
+            lineStyle: { color: "#2f8f83", width: 3 },
+            itemStyle: { color: "#1f5f8b" },
+          },
+        ],
+      },
+    ],
+  }, true);
+}
+
+function renderStudentDetailNodes(report) {
+  const target = document.getElementById("studentDetailNodes");
+  if (!target) return;
+  const order = { 薄弱: 0, 理解中: 1, 掌握: 2 };
+  const insights = (Array.isArray(report.node_insights) ? report.node_insights : [])
+    .filter((item) => item.status && item.status !== "未评估")
+    .sort((a, b) => {
+      const byStatus = (order[a.status] ?? 9) - (order[b.status] ?? 9);
+      if (byStatus !== 0) return byStatus;
+      return Number(a.accuracy ?? 2) - Number(b.accuracy ?? 2);
+    })
+    .slice(0, 10);
+  if (!insights.length) {
+    target.className = "student-detail-list empty-state";
+    target.textContent = "该生暂无知识点练习记录。";
+    return;
+  }
+  target.className = "student-detail-list";
+  target.innerHTML = insights.map((item) => {
+    const accuracy = item.accuracy == null ? "暂无判分" : `${Math.round(Number(item.accuracy) * 100)}%`;
+    return `<article><div><strong>${escapeHtml(studentDetailNodeName(item.node_id))}</strong><span>${escapeHtml(item.module || "")} · 答题 ${Number(item.question_count || 0)} 次 · 正确率 ${accuracy}</span></div><span class="mastery-badge ${studentDetailBadgeClass(item.status)}">${escapeHtml(item.status)}</span></article>`;
+  }).join("");
+}
+
+function renderStudentDetailEvents(data) {
+  const target = document.getElementById("studentDetailEvents");
+  if (!target) return;
+  const events = Array.isArray(data.answer_events) ? data.answer_events : [];
+  const total = Number(data.answer_event_total ?? events.length);
+  setTextById("studentDetailEventTotal", `共 ${total} 条，显示最近 ${events.length} 条`);
+  if (!events.length) {
+    target.className = "student-detail-list empty-state";
+    target.textContent = "该生暂无做题记录。自测练习与考试中的作答会汇总到这里。";
+    return;
+  }
+  const typeLabels = { single: "选择题", fill: "填空题", calc: "计算题", proof: "证明题", exam: "考试" };
+  target.className = "student-detail-list";
+  target.innerHTML = events.map((item) => {
+    const correct = item.is_correct === true ? "正确" : item.is_correct === false ? "错误" : "待判";
+    const badge = item.is_correct === true ? "mastered" : item.is_correct === false ? "weak" : "learning";
+    const seconds = Number(item.duration_ms) > 0 ? ` · 用时 ${Math.round(Number(item.duration_ms) / 1000)} 秒` : "";
+    return `<article><div><strong>${escapeHtml(studentDetailNodeName(item.node_id))}</strong><span>${typeLabels[item.question_type] || item.question_type || "练习"} · ${escapeHtml(formatDateTime(item.created_at))}${seconds}</span></div><span class="mastery-badge ${badge}">${correct}</span></article>`;
+  }).join("");
+}
+
+function renderStudentDetailExams(data) {
+  const target = document.getElementById("studentDetailExams");
+  if (!target) return;
+  const exams = Array.isArray(data.exam_results) ? data.exam_results : [];
+  if (!exams.length) {
+    target.className = "student-detail-list empty-state";
+    target.textContent = "该生暂无已提交的考试。";
+    return;
+  }
+  target.className = "student-detail-list";
+  target.innerHTML = exams.map((item) => {
+    const status = item.status === "graded" ? "已判分" : "待复核";
+    const score = `${Number(item.score || 0)} / ${Number(item.total_score || 0)}`;
+    return `<article><div><strong>${escapeHtml(item.title || "未命名考试")}</strong><span>${escapeHtml(formatDateTime(item.submitted_at))} · ${status}</span></div><span class="mastery-badge ${item.status === "graded" ? "mastered" : "learning"}">${score}</span></article>`;
   }).join("");
 }
 

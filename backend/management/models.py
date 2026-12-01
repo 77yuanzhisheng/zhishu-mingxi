@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from backend.learning.models import LearningReport, RadarModule
+from backend.learning.models import AnswerEvent, LearningReport, RadarModule
 
 
 class ClassCreateRequest(BaseModel):
@@ -70,6 +70,35 @@ class ClassReportResponse(BaseModel):
     overall_accuracy: float
     weak_nodes: list[WeakNodeFrequency]
     students: list[ClassStudent]
+
+
+class ClassStudentExamRecord(BaseModel):
+    """一次考试提交记录（教师查看单个学生时展示）。"""
+
+    exam_id: int
+    title: str
+    score: float
+    total_score: float
+    status: str
+    submitted_at: datetime
+
+
+class ClassStudentDetailResponse(BaseModel):
+    """「班级管理 → 点学生」所需的个人学情与做题记录。
+
+    与 ClassReportResponse 的分工：班级报告只带每个学生的一行汇总；本模型带完整
+    LearningReport（知识点明细、雷达图、薄弱点）和最近答题事件，供教师点开单个学生
+    查看。权限由 class_service.get_class_student_detail 用
+    require_class_manager + 班级归属校验保证。
+    """
+
+    class_id: int
+    class_name: str
+    student: ClassStudent
+    report: LearningReport
+    answer_events: list[AnswerEvent]
+    answer_event_total: int
+    exam_results: list[ClassStudentExamRecord]
 
 
 class ExamGenerateRequest(BaseModel):
