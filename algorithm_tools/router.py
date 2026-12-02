@@ -6,9 +6,16 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ValidationError
 
 from algorithm_tools.code_generator import generate_discrete_math_code
-from algorithm_tools.graph_tools import check_bipartite, dijkstra_shortest_path, generate_hasse_diagram
+from algorithm_tools.graph_tools import (
+    bellman_ford_shortest_path,
+    check_bipartite,
+    dijkstra_shortest_path,
+    find_euler_trail,
+    floyd_warshall_shortest_paths,
+    generate_hasse_diagram,
+)
 from algorithm_tools.logic_tools import convert_normal_forms, simplify_formula
-from algorithm_tools.relation import analyze_relation
+from algorithm_tools.relation import analyze_relation, calculate_relation_closure
 from algorithm_tools.set_tools import calculate_set_operation
 from algorithm_tools.truth_table import generate_truth_table
 
@@ -21,9 +28,13 @@ SYMBOLIC_TOOL_CATALOG = [
     {"name": "formula-simplify", "title": "命题公式化简", "mode": "compute", "group": "可计算", "description": "计算命题公式的最简等价形式"},
     {"name": "set-operation", "title": "集合运算", "mode": "compute", "group": "可计算", "description": "计算并、交、差、补集和笛卡尔积"},
     {"name": "dijkstra", "title": "最短路径", "mode": "compute", "group": "可计算", "description": "计算非负权图的最短路径和距离"},
+    {"name": "bellman-ford", "title": "Bellman–Ford 最短路径", "mode": "compute", "group": "可计算", "description": "计算含负权边的单源最短路径并检测负环"},
+    {"name": "floyd-warshall", "title": "Floyd–Warshall 全源最短路径", "mode": "compute", "group": "可计算", "description": "计算任意两点间最短距离矩阵"},
     {"name": "bipartite", "title": "二分图判定", "mode": "compute", "group": "可计算", "description": "判定图是否可二染色并返回划分"},
     {"name": "normal-forms", "title": "主范式构造", "mode": "construct", "group": "可构造", "description": "构造主析取范式与主合取范式"},
     {"name": "hasse-diagram", "title": "哈斯图构造", "mode": "construct", "group": "可构造", "description": "由偏序关系构造覆盖边和分层图数据"},
+    {"name": "relation-closure", "title": "关系闭包", "mode": "construct", "group": "可构造", "description": "构造自反、对称、传递或等价闭包"},
+    {"name": "euler-trail", "title": "欧拉图判定与构造", "mode": "construct", "group": "可构造", "description": "判定并构造欧拉通路或欧拉回路"},
 ]
 
 ASSISTANT_TOOL_CATALOG = [
@@ -37,7 +48,7 @@ TOOL_CATALOG = SYMBOLIC_TOOL_CATALOG + ASSISTANT_TOOL_CATALOG
 def tool_catalog(
     mode: Literal["compute", "construct"] | None = Query(default=None, description="按可计算/可构造过滤"),
 ) -> dict[str, Any]:
-    """Return eight deterministic symbolic tools grouped by their user workflow."""
+    """Return deterministic symbolic tools grouped by their user workflow."""
 
     selected = [item for item in SYMBOLIC_TOOL_CATALOG if mode is None or item["mode"] == mode]
 
@@ -45,8 +56,8 @@ def tool_catalog(
         "total": len(selected),
         "symbolic_total": len(SYMBOLIC_TOOL_CATALOG),
         "groups": [
-            {"key": "compute", "title": "可计算", "count": 6},
-            {"key": "construct", "title": "可构造", "count": 2},
+            {"key": "compute", "title": "可计算", "count": 8},
+            {"key": "construct", "title": "可构造", "count": 4},
         ],
         "tools": [
             {**item, "method": "POST", "endpoint": f"/tools/{item['name']}", "deterministic": True}
@@ -117,6 +128,50 @@ class DijkstraParams(BaseModel):
 
 class DijkstraRequest(BaseModel):
     params: DijkstraParams
+
+
+class BellmanFordParams(BaseModel):
+    edges: list[Any]
+    start: Any
+    end: Any
+    directed: bool = True
+    vertices: list[Any] | None = None
+
+
+class BellmanFordRequest(BaseModel):
+    params: BellmanFordParams
+
+
+class FloydWarshallParams(BaseModel):
+    edges: list[Any]
+    directed: bool = False
+    vertices: list[Any] | None = None
+    start: Any | None = None
+    end: Any | None = None
+
+
+class FloydWarshallRequest(BaseModel):
+    params: FloydWarshallParams
+
+
+class EulerTrailParams(BaseModel):
+    edges: list[Any]
+    directed: bool = False
+    vertices: list[Any] | None = None
+
+
+class EulerTrailRequest(BaseModel):
+    params: EulerTrailParams
+
+
+class RelationClosureParams(BaseModel):
+    matrix: list[list[Union[int, bool]]]
+    closure_type: Literal["reflexive", "symmetric", "transitive", "equivalence"] = "transitive"
+    elements: list[Any] | None = None
+
+
+class RelationClosureRequest(BaseModel):
+    params: RelationClosureParams
 
 
 class BipartiteParams(BaseModel):
@@ -211,6 +266,26 @@ def dijkstra(request: DijkstraRequest) -> dict[str, Any]:
     return _run_tool(dijkstra_shortest_path, **request.params.model_dump())
 
 
+@router.post("/bellman-ford")
+def bellman_ford(request: BellmanFordRequest) -> dict[str, Any]:
+    return _run_tool(bellman_ford_shortest_path, **request.params.model_dump())
+
+
+@router.post("/floyd-warshall")
+def floyd_warshall(request: FloydWarshallRequest) -> dict[str, Any]:
+    return _run_tool(floyd_warshall_shortest_paths, **request.params.model_dump())
+
+
+@router.post("/euler-trail")
+def euler_trail(request: EulerTrailRequest) -> dict[str, Any]:
+    return _run_tool(find_euler_trail, **request.params.model_dump())
+
+
+@router.post("/relation-closure")
+def relation_closure(request: RelationClosureRequest) -> dict[str, Any]:
+    return _run_tool(calculate_relation_closure, **request.params.model_dump())
+
+
 @router.post("/bipartite")
 def bipartite(request: BipartiteRequest) -> dict[str, Any]:
     return _run_tool(check_bipartite, matrix=request.params.matrix)
@@ -238,6 +313,10 @@ def run_unified_tool(request: UnifiedToolRequest) -> dict[str, Any]:
         "set-operation": (SetOperationRequest, set_operation),
         "hasse-diagram": (HasseDiagramRequest, hasse_diagram),
         "dijkstra": (DijkstraRequest, dijkstra),
+        "bellman-ford": (BellmanFordRequest, bellman_ford),
+        "floyd-warshall": (FloydWarshallRequest, floyd_warshall),
+        "euler-trail": (EulerTrailRequest, euler_trail),
+        "relation-closure": (RelationClosureRequest, relation_closure),
         "bipartite": (BipartiteRequest, bipartite),
         "code-generate": (CodeGenerationRequest, code_generate),
     }

@@ -9,7 +9,11 @@ from typing import Any
 from algorithm_tools.common import stable_unique, tool_response, value_key
 
 
-def _parse_edge(edge: Any, weighted: bool = False) -> tuple[Any, Any, float]:
+def _parse_edge(
+    edge: Any,
+    weighted: bool = False,
+    allow_negative: bool = False,
+) -> tuple[Any, Any, float]:
     if isinstance(edge, dict):
         source = edge.get("source")
         target = edge.get("target")
@@ -24,9 +28,46 @@ def _parse_edge(edge: Any, weighted: bool = False) -> tuple[Any, Any, float]:
     if weighted:
         if isinstance(weight, bool) or not isinstance(weight, (int, float)) or not math.isfinite(weight):
             raise ValueError("edge weights must be finite numbers")
-        if weight < 0:
+        if weight < 0 and not allow_negative:
             raise ValueError("Dijkstra does not support negative edge weights")
     return source, target, float(weight)
+
+
+def _display_number(value: float) -> int | float:
+    return int(value) if value.is_integer() else value
+
+
+def _display_distance(value: float) -> int | float | None:
+    return _display_number(value) if math.isfinite(value) else None
+
+
+def _weighted_graph(
+    edges: list[Any],
+    vertices: list[Any] | None,
+    required_vertices: list[Any],
+    directed: bool,
+    allow_negative: bool,
+) -> tuple[list[Any], dict[str, Any], list[tuple[str, str, float]]]:
+    vertex_values = stable_unique((vertices or []) + required_vertices)
+    values_by_key = {value_key(value): value for value in vertex_values}
+    parsed_edges: list[tuple[str, str, float]] = []
+    for raw_edge in edges:
+        source, target, weight = _parse_edge(
+            raw_edge,
+            weighted=True,
+            allow_negative=allow_negative,
+        )
+        source_key, target_key = value_key(source), value_key(target)
+        if source_key not in values_by_key:
+            vertex_values.append(source)
+            values_by_key[source_key] = source
+        if target_key not in values_by_key:
+            vertex_values.append(target)
+            values_by_key[target_key] = target
+        parsed_edges.append((source_key, target_key, weight))
+        if not directed:
+            parsed_edges.append((target_key, source_key, weight))
+    return vertex_values, values_by_key, parsed_edges
 
 
 def generate_hasse_diagram(
@@ -201,20 +242,39 @@ def dijkstra_shortest_path(
     distances[start_key] = 0.0
     queue: list[tuple[float, str]] = [(0.0, start_key)]
     visited_order: list[str] = []
+    iterations: list[dict[str, Any]] = []
 
     while queue:
         distance, current = heapq.heappop(queue)
         if distance != distances[current]:
             continue
         visited_order.append(current)
+        updates: list[dict[str, Any]] = []
         if current == end_key:
+            iterations.append({
+                "selected": values_by_key[current],
+                "distance": _display_number(distance),
+                "updates": updates,
+            })
             break
         for neighbor, weight in adjacency[current]:
             candidate = distance + weight
             if candidate < distances[neighbor]:
+                old_distance = distances[neighbor]
                 distances[neighbor] = candidate
                 previous[neighbor] = current
                 heapq.heappush(queue, (candidate, neighbor))
+                updates.append({
+                    "vertex": values_by_key[neighbor],
+                    "old_distance": _display_distance(old_distance),
+                    "new_distance": _display_number(candidate),
+                    "predecessor": values_by_key[current],
+                })
+        iterations.append({
+            "selected": values_by_key[current],
+            "distance": _display_number(distance),
+            "updates": updates,
+        })
 
     reachable = math.isfinite(distances[end_key])
     path_keys: list[str] = []
@@ -239,14 +299,399 @@ def dijkstra_shortest_path(
             key: (int(value) if math.isfinite(value) and value.is_integer() else value if math.isfinite(value) else None)
             for key, value in distances.items()
         },
+        "iterations": iterations,
     }
-    steps = [
-        f"将起点 {start} 的暂定距离设为 0，其余顶点设为无穷大。",
-        f"依次选取暂定距离最小的顶点：{[values_by_key[key] for key in visited_order]}。",
-        "对相邻边执行松弛，并记录每个顶点的前驱。",
-        f"{'回溯得到最短路径 ' + str(result['path']) if reachable else '终点不可达'}。",
-    ]
+    steps = [f"初始化：d({start})=0，其余顶点的暂定距离为 ∞。"]
+    for index, iteration in enumerate(iterations, start=1):
+        update_text = "；".join(
+            f"d({item['vertex']})={item['new_distance']}，前驱={item['predecessor']}"
+            for item in iteration["updates"]
+        ) or "没有产生更短距离"
+        steps.append(
+            f"第 {index} 轮选取 {iteration['selected']}（距离 {iteration['distance']}）：{update_text}。"
+        )
+    steps.append(
+        f"回溯前驱得到最短路径 {result['path']}，总距离为 {result['distance']}。"
+        if reachable
+        else "队列清空后终点距离仍为 ∞，因此终点不可达。"
+    )
     return tool_response(result, steps, "Dijkstra 适用于边权非负的有向图或无向图。")
+
+
+def bellman_ford_shortest_path(
+    edges: list[Any],
+    start: Any,
+    end: Any,
+    directed: bool = True,
+    vertices: list[Any] | None = None,
+) -> dict[str, Any]:
+    if start is None or end is None:
+        raise ValueError("start and end must not be null")
+    vertex_values, values_by_key, parsed_edges = _weighted_graph(
+        edges, vertices, [start, end], directed, allow_negative=True
+    )
+    keys = [value_key(value) for value in vertex_values]
+    start_key, end_key = value_key(start), value_key(end)
+    distances = {key: math.inf for key in keys}
+    distances[start_key] = 0.0
+    previous: dict[str, str] = {}
+    iterations: list[dict[str, Any]] = []
+
+    for round_number in range(1, len(keys)):
+        updates: list[dict[str, Any]] = []
+        for source, target, weight in parsed_edges:
+            if not math.isfinite(distances[source]):
+                continue
+            candidate = distances[source] + weight
+            if candidate < distances[target]:
+                old_distance = distances[target]
+                distances[target] = candidate
+                previous[target] = source
+                updates.append({
+                    "source": values_by_key[source],
+                    "target": values_by_key[target],
+                    "old_distance": _display_distance(old_distance),
+                    "new_distance": _display_number(candidate),
+                })
+        iterations.append({
+            "round": round_number,
+            "updates": updates,
+            "distances": {key: _display_distance(distances[key]) for key in keys},
+        })
+        if not updates:
+            break
+
+    cycle_edges: list[list[Any]] = []
+    for source, target, weight in parsed_edges:
+        if math.isfinite(distances[source]) and distances[source] + weight < distances[target]:
+            cycle_edges.append([values_by_key[source], values_by_key[target]])
+    has_negative_cycle = bool(cycle_edges)
+
+    reachable = math.isfinite(distances[end_key]) and not has_negative_cycle
+    path_keys: list[str] = []
+    if reachable:
+        current = end_key
+        for _ in range(len(keys) + 1):
+            path_keys.append(current)
+            if current == start_key:
+                break
+            if current not in previous:
+                path_keys = []
+                break
+            current = previous[current]
+        if path_keys and path_keys[-1] == start_key:
+            path_keys.reverse()
+        else:
+            reachable = False
+            path_keys = []
+
+    result = {
+        "reachable": reachable,
+        "has_negative_cycle": has_negative_cycle,
+        "negative_cycle_edges": cycle_edges,
+        "path": [values_by_key[key] for key in path_keys],
+        "distance": _display_distance(distances[end_key]) if reachable else None,
+        "distances": {key: _display_distance(distances[key]) for key in keys},
+        "iterations": iterations,
+    }
+    steps = [f"初始化：d({start})=0，其余顶点距离为 ∞。"]
+    for iteration in iterations:
+        update_text = "；".join(
+            f"{item['source']}→{item['target']}：{item['old_distance'] if item['old_distance'] is not None else '∞'}→{item['new_distance']}"
+            for item in iteration["updates"]
+        ) or "没有边可继续松弛，提前结束"
+        steps.append(f"第 {iteration['round']} 轮遍历全部边：{update_text}。")
+    if has_negative_cycle:
+        steps.append(f"额外检查仍可松弛的边 {cycle_edges}，判定存在从起点可达的负权回路。")
+    elif reachable:
+        steps.append(f"回溯前驱得到最短路径 {result['path']}，总距离为 {result['distance']}。")
+    else:
+        steps.append("松弛结束后终点距离仍为 ∞，因此终点不可达。")
+    return tool_response(
+        result,
+        steps,
+        "Bellman–Ford 允许负权边；若从起点可达负权回路，则不存在有限的最短路。",
+    )
+
+
+def floyd_warshall_shortest_paths(
+    edges: list[Any],
+    directed: bool = False,
+    vertices: list[Any] | None = None,
+    start: Any | None = None,
+    end: Any | None = None,
+) -> dict[str, Any]:
+    required = [value for value in (start, end) if value is not None]
+    vertex_values, values_by_key, parsed_edges = _weighted_graph(
+        edges, vertices, required, directed, allow_negative=True
+    )
+    if not vertex_values:
+        raise ValueError("vertices or edges must not be empty")
+    if (start is None) != (end is None):
+        raise ValueError("start and end must be provided together")
+    keys = [value_key(value) for value in vertex_values]
+    index = {key: position for position, key in enumerate(keys)}
+    size = len(keys)
+    distances = [[math.inf] * size for _ in range(size)]
+    next_vertex: list[list[int | None]] = [[None] * size for _ in range(size)]
+    for i in range(size):
+        distances[i][i] = 0.0
+        next_vertex[i][i] = i
+    for source, target, weight in parsed_edges:
+        i, j = index[source], index[target]
+        if weight < distances[i][j]:
+            distances[i][j] = weight
+            next_vertex[i][j] = j
+
+    iterations: list[dict[str, Any]] = []
+    for middle in range(size):
+        updates: list[dict[str, Any]] = []
+        for source in range(size):
+            for target in range(size):
+                candidate = distances[source][middle] + distances[middle][target]
+                if candidate < distances[source][target]:
+                    old_distance = distances[source][target]
+                    distances[source][target] = candidate
+                    next_vertex[source][target] = next_vertex[source][middle]
+                    updates.append({
+                        "source": vertex_values[source],
+                        "target": vertex_values[target],
+                        "old_distance": _display_distance(old_distance),
+                        "new_distance": _display_number(candidate),
+                    })
+        iterations.append({"via": vertex_values[middle], "updates": updates})
+
+    negative_cycle_vertices = [
+        vertex_values[i] for i in range(size) if distances[i][i] < 0
+    ]
+    path: list[Any] = []
+    selected_distance: int | float | None = None
+    reachable: bool | None = None
+    if start is not None and end is not None:
+        source, target = index[value_key(start)], index[value_key(end)]
+        reachable = next_vertex[source][target] is not None and not negative_cycle_vertices
+        if reachable:
+            cursor = source
+            path = [vertex_values[cursor]]
+            while cursor != target:
+                cursor_value = next_vertex[cursor][target]
+                if cursor_value is None:
+                    path = []
+                    reachable = False
+                    break
+                cursor = cursor_value
+                path.append(vertex_values[cursor])
+            if reachable:
+                selected_distance = _display_number(distances[source][target])
+
+    result = {
+        "vertices": vertex_values,
+        "distance_matrix": [
+            [_display_distance(value) for value in row] for row in distances
+        ],
+        "has_negative_cycle": bool(negative_cycle_vertices),
+        "negative_cycle_vertices": negative_cycle_vertices,
+        "iterations": iterations,
+        "reachable": reachable,
+        "path": path,
+        "distance": selected_distance,
+    }
+    steps = ["建立距离矩阵：主对角线为 0，直接相邻边为边权，其余为 ∞。"]
+    for iteration in iterations:
+        update_text = "；".join(
+            f"d({item['source']},{item['target']})={item['new_distance']}"
+            for item in iteration["updates"]
+        ) or "无更新"
+        steps.append(f"允许 {iteration['via']} 作为中间点：{update_text}。")
+    if negative_cycle_vertices:
+        steps.append(f"对角线出现负值，负权回路涉及顶点 {negative_cycle_vertices}。")
+    elif start is not None:
+        steps.append(
+            f"由 next 矩阵还原 {start} 到 {end} 的路径 {path}，距离为 {selected_distance}。"
+            if reachable
+            else f"{start} 到 {end} 不可达。"
+        )
+    else:
+        steps.append("全部中间点处理完成，得到任意两点间的最短距离矩阵。")
+    return tool_response(
+        result,
+        steps,
+        "Floyd–Warshall 用动态规划求所有顶点对最短路，并可通过对角线负值检测负权回路。",
+    )
+
+
+def find_euler_trail(
+    edges: list[Any],
+    directed: bool = False,
+    vertices: list[Any] | None = None,
+) -> dict[str, Any]:
+    vertex_values = stable_unique(vertices or [])
+    values_by_key = {value_key(value): value for value in vertex_values}
+    parsed: list[tuple[str, str]] = []
+    for raw_edge in edges:
+        source, target, _ = _parse_edge(raw_edge)
+        source_key, target_key = value_key(source), value_key(target)
+        if source_key not in values_by_key:
+            vertex_values.append(source)
+            values_by_key[source_key] = source
+        if target_key not in values_by_key:
+            vertex_values.append(target)
+            values_by_key[target_key] = target
+        parsed.append((source_key, target_key))
+    if not vertex_values:
+        raise ValueError("vertices or edges must not be empty")
+
+    keys = [value_key(value) for value in vertex_values]
+    weak_adjacency = {key: set() for key in keys}
+    indegree = {key: 0 for key in keys}
+    outdegree = {key: 0 for key in keys}
+    degree = {key: 0 for key in keys}
+    adjacency: dict[str, list[tuple[int, str]]] = {key: [] for key in keys}
+    for edge_id, (source, target) in enumerate(parsed):
+        weak_adjacency[source].add(target)
+        weak_adjacency[target].add(source)
+        if directed:
+            outdegree[source] += 1
+            indegree[target] += 1
+            adjacency[source].append((edge_id, target))
+        else:
+            degree[source] += 1
+            degree[target] += 1
+            adjacency[source].append((edge_id, target))
+            adjacency[target].append((edge_id, source))
+
+    non_isolated = [
+        key for key in keys
+        if (indegree[key] + outdegree[key] if directed else degree[key]) > 0
+    ]
+    connected_vertices: set[str] = set()
+    if non_isolated:
+        queue = deque([non_isolated[0]])
+        connected_vertices.add(non_isolated[0])
+        while queue:
+            current = queue.popleft()
+            for neighbor in weak_adjacency[current]:
+                if neighbor not in connected_vertices:
+                    connected_vertices.add(neighbor)
+                    queue.append(neighbor)
+    is_connected = all(key in connected_vertices for key in non_isolated)
+
+    start_key = keys[0]
+    kind = "none"
+    reason = ""
+    if not parsed:
+        kind = "circuit"
+        reason = "图没有边，任选一个顶点即可得到长度为 0 的欧拉回路"
+    elif not is_connected:
+        reason = "所有非孤立顶点不在同一个弱连通分量中"
+    elif directed:
+        starts = [key for key in keys if outdegree[key] - indegree[key] == 1]
+        ends = [key for key in keys if indegree[key] - outdegree[key] == 1]
+        invalid = [key for key in keys if abs(outdegree[key] - indegree[key]) > 1]
+        if not starts and not ends and not invalid:
+            kind = "circuit"
+            start_key = non_isolated[0]
+            reason = "每个非孤立顶点的入度等于出度"
+        elif len(starts) == 1 and len(ends) == 1 and not invalid:
+            kind = "trail"
+            start_key = starts[0]
+            reason = "恰有一个顶点出度比入度大 1，另一个顶点入度比出度大 1"
+        else:
+            reason = "有向图的入度与出度差不满足欧拉通路条件"
+    else:
+        odd = [key for key in keys if degree[key] % 2 == 1]
+        if not odd:
+            kind = "circuit"
+            start_key = non_isolated[0]
+            reason = "所有非孤立顶点的度数均为偶数"
+        elif len(odd) == 2:
+            kind = "trail"
+            start_key = odd[0]
+            reason = "恰有两个奇度顶点，通路必须从其中一个出发并在另一个结束"
+        else:
+            reason = f"奇度顶点共有 {len(odd)} 个，不满足 0 个或 2 个的条件"
+
+    path_keys: list[str] = []
+    construction_trace: list[dict[str, Any]] = []
+    if kind != "none":
+        edge_used: set[int] = set()
+        positions = {key: 0 for key in keys}
+        stack = [start_key]
+        reverse_path: list[str] = []
+        while stack:
+            current = stack[-1]
+            options = adjacency[current]
+            while positions[current] < len(options) and options[positions[current]][0] in edge_used:
+                positions[current] += 1
+            if positions[current] < len(options):
+                edge_id, neighbor = options[positions[current]]
+                positions[current] += 1
+                edge_used.add(edge_id)
+                stack.append(neighbor)
+                construction_trace.append({
+                    "action": "use_edge",
+                    "edge": [values_by_key[current], values_by_key[neighbor]],
+                    "stack": [values_by_key[key] for key in stack],
+                })
+            else:
+                popped = stack.pop()
+                reverse_path.append(popped)
+                construction_trace.append({
+                    "action": "backtrack",
+                    "vertex": values_by_key[popped],
+                    "partial_path": [values_by_key[key] for key in reversed(reverse_path)],
+                })
+        path_keys = list(reversed(reverse_path))
+        if len(edge_used) != len(parsed):
+            kind = "none"
+            reason = "构造未能覆盖全部边"
+            path_keys = []
+
+    degree_details = [
+        {
+            "vertex": values_by_key[key],
+            **(
+                {"indegree": indegree[key], "outdegree": outdegree[key]}
+                if directed
+                else {"degree": degree[key]}
+            ),
+        }
+        for key in keys
+    ]
+    result = {
+        "kind": kind,
+        "is_eulerian": kind != "none",
+        "has_euler_circuit": kind == "circuit",
+        "has_euler_trail": kind in {"trail", "circuit"},
+        "directed": directed,
+        "connected": is_connected or not non_isolated,
+        "degree_details": degree_details,
+        "path": [values_by_key[key] for key in path_keys],
+        "reason": reason,
+        "construction_trace": construction_trace,
+    }
+    degree_text = "，".join(
+        (
+            f"{item['vertex']}(入={item['indegree']},出={item['outdegree']})"
+            if directed
+            else f"{item['vertex']}({item['degree']})"
+        )
+        for item in degree_details
+    )
+    steps = [
+        f"统计{'入度与出度' if directed else '各顶点度数'}：{degree_text}。",
+        "忽略孤立顶点后检查连通性：" + ("通过。" if is_connected or not non_isolated else "不通过。"),
+        f"按欧拉图判定条件得到：{reason}。",
+    ]
+    if kind != "none":
+        steps.append(
+            f"使用 Hierholzer 算法逐边入栈、无边可走时回退，得到 {path_keys and [values_by_key[key] for key in path_keys]}。"
+        )
+    return tool_response(
+        result,
+        steps,
+        "欧拉通路恰好经过每条边一次；欧拉回路还要求起点与终点相同。",
+    )
 
 
 def check_bipartite(matrix: list[list[int | bool]]) -> dict[str, Any]:

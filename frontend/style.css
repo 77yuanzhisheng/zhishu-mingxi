@@ -2539,6 +2539,10 @@ th {
 .tool-response h4 { margin: 0 0 8px; }
 .tool-response p,
 .tool-response ol { margin: 0; line-height: 1.65; }
+.tool-example-note { grid-column: 1 / -1; margin: 0; padding: 10px 12px; border-left: 3px solid var(--primary); border-radius: 4px; background: #eef6fb; color: var(--muted); line-height: 1.6; }
+.algorithm-matrix { display: grid; gap: 8px; overflow: hidden; }
+.algorithm-matrix .table-wrapper { overflow-x: auto; }
+.algorithm-matrix table { min-width: 420px; }
 .tool-result-visual { display: grid; gap: 16px; padding: 18px; border-left: 4px solid var(--primary); background: #ffffff; }
 .result-kicker { color: var(--muted); font-size: 12px; font-weight: 700; }
 .formula-comparison { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 14px; align-items: stretch; }

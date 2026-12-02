@@ -3,10 +3,17 @@ import unittest
 from fastapi.testclient import TestClient
 
 from algorithm_tools.code_generator import generate_discrete_math_code
-from algorithm_tools.graph_tools import check_bipartite, dijkstra_shortest_path, generate_hasse_diagram
+from algorithm_tools.graph_tools import (
+    bellman_ford_shortest_path,
+    check_bipartite,
+    dijkstra_shortest_path,
+    find_euler_trail,
+    floyd_warshall_shortest_paths,
+    generate_hasse_diagram,
+)
 from algorithm_tools.logic_tools import convert_normal_forms, simplify_formula
 from algorithm_tools.main import app
-from algorithm_tools.relation import analyze_relation
+from algorithm_tools.relation import analyze_relation, calculate_relation_closure
 from algorithm_tools.set_tools import calculate_set_operation
 from algorithm_tools.truth_table import generate_truth_table
 
@@ -44,6 +51,21 @@ class RelationTests(unittest.TestCase):
     def test_invalid_matrix(self):
         with self.assertRaises(ValueError):
             analyze_relation([[1, 0], [0]])
+
+    def test_transitive_closure_reports_added_pair_and_iterations(self):
+        response = calculate_relation_closure(
+            [[0, 1, 0], [0, 0, 1], [0, 0, 0]],
+            "transitive",
+            [1, 2, 3],
+        )
+        result = response["result"]
+        self.assertEqual(result["closure_matrix"], [[0, 1, 1], [0, 0, 1], [0, 0, 0]])
+        self.assertEqual(result["added_pairs"], [[1, 3]])
+        self.assertEqual(len(result["iterations"]), 3)
+
+    def test_equivalence_closure_is_reflexive_symmetric_and_transitive(self):
+        response = calculate_relation_closure([[0, 1], [0, 0]], "equivalence")
+        self.assertEqual(response["result"]["closure_matrix"], [[1, 1], [1, 1]])
 
 
 class TruthTableTests(unittest.TestCase):
@@ -137,10 +159,56 @@ class GraphToolTests(unittest.TestCase):
         )
         self.assertEqual(response["result"]["path"], ["A", "B", "C"])
         self.assertEqual(response["result"]["distance"], 3)
+        self.assertTrue(response["result"]["iterations"])
 
     def test_dijkstra_rejects_negative_weight(self):
         with self.assertRaises(ValueError):
             dijkstra_shortest_path([[0, 1, -1]], 0, 1)
+
+    def test_bellman_ford_supports_negative_edges(self):
+        response = bellman_ford_shortest_path(
+            [["A", "B", 4], ["A", "C", 5], ["B", "C", -2], ["C", "D", 3]],
+            "A",
+            "D",
+        )
+        result = response["result"]
+        self.assertFalse(result["has_negative_cycle"])
+        self.assertEqual(result["path"], ["A", "B", "C", "D"])
+        self.assertEqual(result["distance"], 5)
+
+    def test_bellman_ford_detects_reachable_negative_cycle(self):
+        response = bellman_ford_shortest_path(
+            [["A", "B", 1], ["B", "C", -2], ["C", "B", -2]],
+            "A",
+            "C",
+        )
+        self.assertTrue(response["result"]["has_negative_cycle"])
+        self.assertIsNone(response["result"]["distance"])
+
+    def test_floyd_warshall_returns_all_pairs_matrix_and_selected_path(self):
+        response = floyd_warshall_shortest_paths(
+            [["A", "B", 3], ["A", "D", 7], ["B", "C", 2], ["C", "D", 1]],
+            vertices=["A", "B", "C", "D"],
+            start="A",
+            end="D",
+        )
+        result = response["result"]
+        self.assertEqual(result["distance"], 6)
+        self.assertEqual(result["path"], ["A", "B", "C", "D"])
+        self.assertEqual(result["distance_matrix"][0][3], 6)
+
+    def test_euler_circuit_is_constructed_with_every_edge_once(self):
+        response = find_euler_trail(
+            [["A", "B"], ["B", "C"], ["C", "D"], ["D", "A"]]
+        )
+        result = response["result"]
+        self.assertEqual(result["kind"], "circuit")
+        self.assertEqual(result["path"][0], result["path"][-1])
+        self.assertEqual(len(result["path"]), 5)
+
+    def test_euler_rejects_graph_with_four_odd_vertices(self):
+        response = find_euler_trail([[0, 1], [0, 2], [0, 3]])
+        self.assertEqual(response["result"]["kind"], "none")
 
     def test_bipartite_partition(self):
         response = check_bipartite(
@@ -221,18 +289,18 @@ print(6)
 class ExtendedApiTests(unittest.TestCase):
     client = TestClient(app)
 
-    def test_unified_catalog_groups_eight_symbolic_tools(self):
+    def test_unified_catalog_groups_twelve_symbolic_tools(self):
         response = self.client.get("/tools")
 
         self.assertEqual(response.status_code, 200)
         data = response.json()
-        self.assertEqual(data["total"], 8)
-        self.assertEqual(data["symbolic_total"], 8)
+        self.assertEqual(data["total"], 12)
+        self.assertEqual(data["symbolic_total"], 12)
         self.assertEqual(
             data["groups"],
             [
-                {"key": "compute", "title": "可计算", "count": 6},
-                {"key": "construct", "title": "可构造", "count": 2},
+                {"key": "compute", "title": "可计算", "count": 8},
+                {"key": "construct", "title": "可构造", "count": 4},
             ],
         )
         self.assertEqual(
@@ -245,7 +313,11 @@ class ExtendedApiTests(unittest.TestCase):
                 "set-operation",
                 "hasse-diagram",
                 "dijkstra",
+                "bellman-ford",
+                "floyd-warshall",
                 "bipartite",
+                "relation-closure",
+                "euler-trail",
             },
         )
         self.assertEqual(data["assistant_tools"][0]["name"], "code-generate")
@@ -256,8 +328,30 @@ class ExtendedApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             {item["name"] for item in response.json()["tools"]},
-            {"normal-forms", "hasse-diagram"},
+            {"normal-forms", "hasse-diagram", "relation-closure", "euler-trail"},
         )
+
+    def test_new_classic_algorithm_endpoints(self):
+        closure = self.client.post(
+            "/tools/run",
+            json={"tool": "relation-closure", "params": {"matrix": [[0, 1], [0, 0]], "closure_type": "symmetric"}},
+        )
+        euler = self.client.post(
+            "/tools/run",
+            json={"tool": "euler-trail", "params": {"edges": [[0, 1], [1, 2], [2, 0]]}},
+        )
+        bellman = self.client.post(
+            "/tools/run",
+            json={"tool": "bellman-ford", "params": {"edges": [["A", "B", -1]], "start": "A", "end": "B"}},
+        )
+        floyd = self.client.post(
+            "/tools/run",
+            json={"tool": "floyd-warshall", "params": {"edges": [[0, 1, 2]], "vertices": [0, 1]}},
+        )
+        self.assertEqual(closure.status_code, 200)
+        self.assertEqual(euler.status_code, 200)
+        self.assertEqual(bellman.status_code, 200)
+        self.assertEqual(floyd.status_code, 200)
 
     def test_unified_runner_dispatches_to_selected_tool(self):
         response = self.client.post(

@@ -1,12 +1,12 @@
 # 离散数学算法工具服务
 
-本模块提供可独立运行、可被总后端挂载的离散数学算法工具。8 个确定性符号工具按用户任务分为“可计算”和“可构造”，代码生成单列为智能辅助能力。
+本模块提供可独立运行、可被总后端挂载的离散数学算法工具。12 个确定性工具按用户任务分为“可计算”和“可构造”，代码生成单列为智能辅助能力。
 
 ## 统一入口分组
 
-- **可计算（6 个）**：真值表、关系性质、公式化简、集合运算、最短路径、二分图判定。
-- **可构造（2 个）**：主范式构造、哈斯图构造。
-- **智能辅助**：Python/C 代码生成；保留原接口，但不计入 8 个确定性符号工具。
+- **可计算（8 个）**：真值表、关系性质、公式化简、集合运算、Dijkstra、Bellman–Ford、Floyd–Warshall、二分图判定。
+- **可构造（4 个）**：主范式构造、哈斯图构造、关系闭包、欧拉通路/回路。
+- **智能辅助**：Python/C 代码生成；保留原接口，但不计入 12 个确定性工具。
 
 `GET /tools` 返回上述目录，`GET /tools?mode=compute` 和 `GET /tools?mode=construct` 可按工作方式筛选。所有原有 `POST /tools/*` 与统一执行接口 `POST /tools/run` 保持兼容。
 
@@ -24,6 +24,10 @@
 - `POST /tools/set-operation`：集合运算
 - `POST /tools/hasse-diagram`：哈斯图 JSON
 - `POST /tools/dijkstra`：Dijkstra 最短路径
+- `POST /tools/bellman-ford`：允许负权边的单源最短路径与负环检测
+- `POST /tools/floyd-warshall`：全源最短路径矩阵与指定路径还原
+- `POST /tools/relation-closure`：自反、对称、传递、等价闭包
+- `POST /tools/euler-trail`：欧拉图判定与 Hierholzer 构造
 - `POST /tools/bipartite`：二分图判定及划分
 - `POST /tools/code-generate`：Python/C 算法代码生成
 
@@ -178,6 +182,8 @@ POST /tools/dijkstra
 
 返回是否可达、最短路径、距离、访问顺序和各顶点最终距离。Dijkstra 不接受负权边。
 
+此外返回 `iterations`，逐轮列出选中的最小距离顶点及本轮松弛结果；前端会把默认值作为可直接运行的示例输入，并分别展示中间步骤和最终路径。
+
 边也可以写成对象：
 
 ```json
@@ -188,7 +194,70 @@ POST /tools/dijkstra
 }
 ```
 
-### 6. 二分图判定
+### 6. Bellman–Ford 最短路径
+
+```json
+POST /tools/bellman-ford
+{
+  "params": {
+    "edges": [["A","B",4], ["A","C",5], ["B","C",-2], ["C","D",3]],
+    "start": "A",
+    "end": "D",
+    "directed": true
+  }
+}
+```
+
+示例最终路径为 `A → B → C → D`，距离为 `5`。`iterations` 保存每一轮的全部松弛记录；若第 `|V|` 轮仍可松弛，返回 `has_negative_cycle: true`，此时最短距离没有有限值。
+
+### 7. Floyd–Warshall 全源最短路径
+
+```json
+POST /tools/floyd-warshall
+{
+  "params": {
+    "vertices": ["A", "B", "C", "D"],
+    "edges": [["A","B",3], ["A","D",7], ["B","C",2], ["C","D",1]],
+    "start": "A",
+    "end": "D",
+    "directed": false
+  }
+}
+```
+
+返回 `distance_matrix` 和逐个引入中间顶点的 `iterations`。示例中 A 到 D 的路径为 `A → B → C → D`，距离为 `6`；`start/end` 可省略，此时只计算全源距离矩阵。
+
+### 8. 关系闭包
+
+```json
+POST /tools/relation-closure
+{
+  "params": {
+    "elements": [1, 2, 3],
+    "matrix": [[0,1,0], [0,0,1], [0,0,0]],
+    "closure_type": "transitive"
+  }
+}
+```
+
+`closure_type` 支持 `reflexive`、`symmetric`、`transitive` 和 `equivalence`。示例的 Warshall 中间步骤会新增 `(1,3)`，最终闭包矩阵为 `[[0,1,1],[0,0,1],[0,0,0]]`。
+
+### 9. 欧拉图判定与构造
+
+```json
+POST /tools/euler-trail
+{
+  "params": {
+    "vertices": ["A", "B", "C", "D"],
+    "edges": [["A","B"], ["B","C"], ["C","D"], ["D","A"]],
+    "directed": false
+  }
+}
+```
+
+工具先检查非孤立顶点连通性和度数条件，再用 Hierholzer 算法构造路径。示例所有顶点度数均为 2，返回 `kind: "circuit"`，并给出覆盖每条边一次的欧拉回路。`construction_trace` 记录逐边入栈与回退过程。
+
+### 10. 二分图判定
 
 ```json
 POST /tools/bipartite
@@ -206,7 +275,7 @@ POST /tools/bipartite
 
 使用广度优先搜索二染色。是二分图时返回左右划分；不是时返回第一条冲突边。非对称邻接矩阵按无向图处理。
 
-### 7. Python/C 代码生成
+### 11. Python/C 代码生成
 
 ```json
 POST /tools/code-generate

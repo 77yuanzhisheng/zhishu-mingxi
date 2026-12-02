@@ -560,11 +560,51 @@ const extendedToolConfigs = {
   },
   dijkstra: {
     title: "Dijkstra 最短路径",
+    example: "示例：无向图 A-B(2)、A-C(7)、B-C(1)，求 A 到 C 的最短路径。",
     fields: [
       { name: "edges", label: "带权边", type: "json", rows: 5, value: '[["A","B",2],["A","C",7],["B","C",1]]' },
       { name: "start", label: "起点", type: "text", value: "A" },
       { name: "end", label: "终点", type: "text", value: "C" },
       { name: "directed", label: "有向图", type: "checkbox", value: false },
+    ],
+  },
+  "bellman-ford": {
+    title: "Bellman–Ford 最短路径",
+    example: "示例：有向图含负权边 B→C(-2)，求 A 到 D 的最短路径并检查负环。",
+    fields: [
+      { name: "edges", label: "带权边", type: "json", rows: 6, value: '[["A","B",4],["A","C",5],["B","C",-2],["C","D",3]]' },
+      { name: "start", label: "起点", type: "text", value: "A" },
+      { name: "end", label: "终点", type: "text", value: "D" },
+      { name: "directed", label: "有向图", type: "checkbox", value: true },
+    ],
+  },
+  "floyd-warshall": {
+    title: "Floyd–Warshall 全源最短路径",
+    example: "示例：计算 A、B、C、D 任意两点间的最短距离，并还原 A 到 D 的路径。",
+    fields: [
+      { name: "edges", label: "带权边", type: "json", rows: 6, value: '[["A","B",3],["A","D",7],["B","C",2],["C","D",1]]' },
+      { name: "vertices", label: "顶点（可选）", type: "json", value: '["A","B","C","D"]' },
+      { name: "start", label: "示例路径起点（可选）", type: "text", value: "A" },
+      { name: "end", label: "示例路径终点（可选）", type: "text", value: "D" },
+      { name: "directed", label: "有向图", type: "checkbox", value: false },
+    ],
+  },
+  "euler-trail": {
+    title: "欧拉图判定与构造",
+    example: "示例：四边形 A-B-C-D-A 的所有顶点均为偶度，因此存在欧拉回路。",
+    fields: [
+      { name: "edges", label: "边集", type: "json", rows: 6, value: '[["A","B"],["B","C"],["C","D"],["D","A"]]' },
+      { name: "vertices", label: "顶点（可选，用于保留孤立点）", type: "json", value: '["A","B","C","D"]' },
+      { name: "directed", label: "有向图", type: "checkbox", value: false },
+    ],
+  },
+  "relation-closure": {
+    title: "关系闭包",
+    example: "示例：关系 1R2、2R3 的传递闭包需新增 1R3。",
+    fields: [
+      { name: "closure_type", label: "闭包类型", type: "select", value: "transitive", options: [["reflexive", "自反闭包"], ["symmetric", "对称闭包"], ["transitive", "传递闭包"], ["equivalence", "等价闭包"]] },
+      { name: "elements", label: "元素顺序（可选）", type: "json", value: "[1,2,3]" },
+      { name: "matrix", label: "关系矩阵", type: "json", rows: 6, value: "[[0,1,0],[0,0,1],[0,0,0]]" },
     ],
   },
   bipartite: {
@@ -1349,7 +1389,7 @@ function selectExtendedTool(toolName) {
   });
   document.getElementById("extendedToolTitle").textContent = config.title;
   const form = document.getElementById("extendedToolForm");
-  form.innerHTML = config.fields.map(renderExtendedToolField).join("");
+  form.innerHTML = `${config.example ? `<p class="tool-example-note"><b>示例输入</b> ${escapeHtml(config.example)}</p>` : ""}${config.fields.map(renderExtendedToolField).join("")}`;
   bindExtendedToolFieldRules(config, form);
   const result = document.getElementById("extendedToolResult");
   result.className = "tool-response empty-state";
@@ -1564,6 +1604,10 @@ function renderExtendedToolResult(data) {
     "set-operation": renderSetOperationResult,
     "hasse-diagram": renderHasseDiagramResult,
     dijkstra: renderDijkstraResult,
+    "bellman-ford": renderBellmanFordResult,
+    "floyd-warshall": renderFloydWarshallResult,
+    "euler-trail": renderEulerTrailResult,
+    "relation-closure": renderRelationClosureResult,
     bipartite: renderBipartiteResult,
     "code-generate": renderCodeGenerationResult,
   };
@@ -1656,6 +1700,66 @@ function renderDijkstraResult(result) {
     ${reachable ? `<div class="path-result"><span>最短路径</span><div class="path-nodes">${path.map((node, index) => `${index ? '<i aria-hidden="true">→</i>' : ""}<b>${escapeHtml(formatVertex(node))}</b>`).join("")}</div></div>` : ""}
     <div class="result-meta-row"><span><b>访问顺序</b> ${visited.length ? visited.map((node) => escapeHtml(formatVertex(node))).join(" → ") : "无"}</span></div>
   </section>`;
+}
+
+function renderBellmanFordResult(result) {
+  const hasNegativeCycle = Boolean(result.has_negative_cycle);
+  const reachable = Boolean(result.reachable);
+  const path = Array.isArray(result.path) ? result.path : [];
+  const rounds = Array.isArray(result.iterations) ? result.iterations : [];
+  return `<section class="tool-result-visual">
+    <div class="tool-status-banner ${hasNegativeCycle || !reachable ? "failure" : "success"}">
+      <span>${hasNegativeCycle ? "检测到负权回路" : reachable ? "已找到最短路径" : "起点与终点不可达"}</span>
+      <strong>${reachable ? `最短距离：${escapeHtml(formatNumber(result.distance))}` : hasNegativeCycle ? "最短距离无有限值" : "无可用路径"}</strong>
+    </div>
+    ${reachable ? `<div class="path-result"><span>最短路径</span><div class="path-nodes">${path.map((node, index) => `${index ? '<i aria-hidden="true">→</i>' : ""}<b>${escapeHtml(formatVertex(node))}</b>`).join("")}</div></div>` : ""}
+    <div class="result-meta-row"><span><b>松弛轮数</b> ${rounds.length}</span><span><b>负环检查</b> ${hasNegativeCycle ? "未通过" : "通过"}</span></div>
+  </section>`;
+}
+
+function renderFloydWarshallResult(result) {
+  const vertices = Array.isArray(result.vertices) ? result.vertices : [];
+  const matrix = Array.isArray(result.distance_matrix) ? result.distance_matrix : [];
+  const path = Array.isArray(result.path) ? result.path : [];
+  const hasNegativeCycle = Boolean(result.has_negative_cycle);
+  return `<section class="tool-result-visual">
+    <div class="tool-status-banner ${hasNegativeCycle ? "failure" : "success"}">
+      <span>全源最短路计算完成</span><strong>${hasNegativeCycle ? "检测到负权回路" : `${vertices.length} 个顶点`}</strong>
+    </div>
+    ${renderAlgorithmMatrix(vertices, matrix, "最短距离矩阵")}
+    ${path.length ? `<div class="path-result"><span>指定顶点路径（距离 ${escapeHtml(formatNumber(result.distance))}）</span><div class="path-nodes">${path.map((node, index) => `${index ? '<i aria-hidden="true">→</i>' : ""}<b>${escapeHtml(formatVertex(node))}</b>`).join("")}</div></div>` : ""}
+  </section>`;
+}
+
+function renderEulerTrailResult(result) {
+  const kind = result.kind;
+  const path = Array.isArray(result.path) ? result.path : [];
+  const kindName = kind === "circuit" ? "欧拉回路" : kind === "trail" ? "欧拉通路" : "不存在欧拉通路";
+  return `<section class="tool-result-visual">
+    <div class="tool-status-banner ${kind === "none" ? "failure" : "success"}">
+      <span>判定与构造结果</span><strong>${kindName}</strong>
+    </div>
+    <p class="result-caption">${escapeHtml(result.reason || "")}</p>
+    ${path.length ? `<div class="path-result"><span>Hierholzer 构造</span><div class="path-nodes">${path.map((node, index) => `${index ? '<i aria-hidden="true">→</i>' : ""}<b>${escapeHtml(formatVertex(node))}</b>`).join("")}</div></div>` : ""}
+    <div class="result-meta-row"><span><b>图类型</b> ${result.directed ? "有向图" : "无向图"}</span><span><b>非孤立点连通</b> ${result.connected ? "是" : "否"}</span></div>
+  </section>`;
+}
+
+function renderRelationClosureResult(result) {
+  const elements = Array.isArray(result.elements) ? result.elements : [];
+  const matrix = Array.isArray(result.closure_matrix) ? result.closure_matrix : [];
+  const pairs = Array.isArray(result.added_pairs) ? result.added_pairs : [];
+  const closureNames = { reflexive: "自反闭包", symmetric: "对称闭包", transitive: "传递闭包", equivalence: "等价闭包" };
+  return `<section class="tool-result-visual">
+    <div class="tool-status-banner success"><span>闭包构造完成</span><strong>${escapeHtml(closureNames[result.closure_type] || result.closure_type || "关系闭包")}</strong></div>
+    ${renderAlgorithmMatrix(elements, matrix, "闭包矩阵")}
+    <div class="result-meta-row"><span><b>新增有序对</b> ${pairs.length ? escapeHtml(JSON.stringify(pairs)) : "无（原关系已满足该性质）"}</span></div>
+  </section>`;
+}
+
+function renderAlgorithmMatrix(labels, matrix, title) {
+  if (!labels.length || !matrix.length) return "";
+  return `<div class="algorithm-matrix"><h4>${escapeHtml(title)}</h4><div class="table-wrapper"><table class="truth-table"><thead><tr><th>起点\\终点</th>${labels.map((label) => `<th>${escapeHtml(formatVertex(label))}</th>`).join("")}</tr></thead><tbody>${matrix.map((row, index) => `<tr><th>${escapeHtml(formatVertex(labels[index]))}</th>${row.map((value) => `<td>${value === null ? "∞" : escapeHtml(formatNumber(value))}</td>`).join("")}</tr>`).join("")}</tbody></table></div></div>`;
 }
 
 function renderBipartiteResult(result) {
