@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>知数·明析｜离散数学智能学习平台</title>
-  <link rel="stylesheet" href="/style.css?v=49">
+  <link rel="stylesheet" href="/style.css?v=50">
   <!-- 教师端修复专用样式。写在这里（而非 style.css）是为了不引出第三个 ?v= 版本号，
        避免与其它补丁包的缓存击穿改动相互覆盖。 -->
   <style>
@@ -96,32 +96,42 @@
             <a class="home-primary" href="/knowledge-graph" data-site-tab="graph">浏览知识图谱</a>
             <button class="home-secondary" type="button" data-site-tab="dashboard">进入学习工作台 <span aria-hidden="true">↗</span></button>
           </div>
-          <p class="home-guest-label">知识图谱可直接浏览</p>
         </div>
 
-        <div class="home-demo">
-          <div class="demo-heading">
-            <div>
-              <h2>试一试命题逻辑</h2>
-              <p>点击 P 或 Q，观察蕴含式的真值。</p>
+        <section class="home-map" aria-labelledby="homeMapTitle">
+          <h2 id="homeMapTitle">课程地图</h2>
+          <div class="home-map-topics" role="group" aria-label="课程主题">
+            <button type="button" data-course-topic="logic" aria-pressed="true">命题逻辑</button>
+            <button type="button" data-course-topic="sets" aria-pressed="false">集合与关系</button>
+            <button type="button" data-course-topic="graph" aria-pressed="false">图论</button>
+          </div>
+          <div aria-live="polite">
+            <div data-course-map="logic">
+              <ol class="home-map-path" aria-label="命题逻辑学习路径">
+                <li><span aria-hidden="true">∧</span><strong>联结词</strong></li>
+                <li><span aria-hidden="true">P ∧ Q</span><strong>复合命题</strong></li>
+                <li><span aria-hidden="true">0 / 1</span><strong>真值表</strong></li>
+              </ol>
+              <p class="home-map-caption">用联结词构造复合命题，再用真值表验证它在不同条件下是否成立。</p>
             </div>
-            <span class="demo-formula" aria-hidden="true">P → Q</span>
+            <div data-course-map="sets" hidden>
+              <ol class="home-map-path" aria-label="集合与关系学习路径">
+                <li><span aria-hidden="true">A, B</span><strong>集合</strong></li>
+                <li><span aria-hidden="true">(a, b)</span><strong>有序对</strong></li>
+                <li><span aria-hidden="true">a R b</span><strong>二元关系</strong></li>
+              </ol>
+              <p class="home-map-caption">把集合中的元素配成有序对，再选出满足条件的配对，组成二元关系。</p>
+            </div>
+            <div data-course-map="graph" hidden>
+              <ol class="home-map-path" aria-label="图论学习路径">
+                <li><span aria-hidden="true">V, E</span><strong>顶点与边</strong></li>
+                <li><span aria-hidden="true">w(e)</span><strong>带权图</strong></li>
+                <li><span aria-hidden="true">d(s, t)</span><strong>最短路径</strong></li>
+              </ol>
+              <p class="home-map-caption">给图中的边标上距离，寻找两个顶点之间总距离最短的路线。</p>
+            </div>
           </div>
-          <div class="demo-inputs" role="group" aria-label="设置命题真值">
-            <button class="demo-toggle" type="button" data-truth-input="p" aria-label="P 为真" aria-pressed="true"><span>P</span><strong data-truth-value>真</strong></button>
-            <button class="demo-toggle" type="button" data-truth-input="q" aria-label="Q 为真" aria-pressed="false"><span>Q</span><strong data-truth-value>假</strong></button>
-          </div>
-          <table class="demo-table" aria-label="蕴含式真值表">
-            <thead><tr><th scope="col">P</th><th scope="col">Q</th><th scope="col">P → Q</th></tr></thead>
-            <tbody>
-              <tr data-truth-row="11"><td>真</td><td>真</td><td>真</td></tr>
-              <tr data-truth-row="10" aria-current="true"><td>真</td><td>假</td><td>假</td></tr>
-              <tr data-truth-row="01"><td>假</td><td>真</td><td>真</td></tr>
-              <tr data-truth-row="00"><td>假</td><td>假</td><td>真</td></tr>
-            </tbody>
-          </table>
-          <p id="homeTruthResult" class="demo-result" role="status">P 为真，Q 为假，因此 P → Q 为假。</p>
-        </div>
+        </section>
       </section>
 
       <section class="home-features" aria-labelledby="homeFeaturesTitle">
@@ -1006,6 +1016,6 @@
   <script src="/grading-utils.js?v=4"></script>
   <script src="/team4-utils.js?v=7"></script>
   <script src="/chat-stream-utils.js?v=1"></script>
-  <script defer src="/app.js?v=76"></script>
+  <script defer src="/app.js?v=77"></script>
 </body>
 </html>

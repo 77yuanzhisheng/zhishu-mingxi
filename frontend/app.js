@@ -58,7 +58,7 @@ const titles = {
   teacherApproval: "教师审批",
 };
 
-const PUBLIC_TABS = new Set(["home", "graph"]);
+const PUBLIC_TABS = new Set(["home", "graph", "tools"]);
 
 // 角色专属页：教师端不提供学生向页面，学生端不提供教师向页面。
 // 值 = 该角色访问时会被拦下的 tab。仅靠 data-role-only 隐藏导航是不够的——
@@ -631,22 +631,16 @@ authGate.addEventListener("cancel", (event) => {
   dismissAuthGate();
 });
 
-const truthInputs = [...document.querySelectorAll("[data-truth-input]")];
-truthInputs.forEach((button) => {
+const courseTopics = document.querySelectorAll("[data-course-topic]");
+const courseMaps = document.querySelectorAll("[data-course-map]");
+courseTopics.forEach((button) => {
   button.addEventListener("click", () => {
-    button.setAttribute("aria-pressed", String(button.getAttribute("aria-pressed") !== "true"));
-    const [p, q] = truthInputs.map((input) => input.getAttribute("aria-pressed") === "true");
-    const values = [p, q].map((value) => value ? "真" : "假");
-    truthInputs.forEach((input, index) => {
-      input.querySelector("[data-truth-value]").textContent = values[index];
+    courseTopics.forEach((topic) => {
+      topic.setAttribute("aria-pressed", String(topic === button));
     });
-    const selectedRow = `${Number(p)}${Number(q)}`;
-    document.querySelectorAll("[data-truth-row]").forEach((row) => {
-      if (row.dataset.truthRow === selectedRow) row.setAttribute("aria-current", "true");
-      else row.removeAttribute("aria-current");
+    courseMaps.forEach((map) => {
+      map.hidden = map.dataset.courseMap !== button.dataset.courseTopic;
     });
-    document.getElementById("homeTruthResult").textContent =
-      `P 为${values[0]}，Q 为${values[1]}，因此 P → Q 为${!p || q ? "真" : "假"}。`;
   });
 });
 window.addEventListener("resize", () => extendedToolState.hasseChart?.resize());
@@ -984,7 +978,7 @@ function setAuthMode(mode) {
   const feature = titles[pendingAuthTab];
   document.getElementById("authSubtitle").textContent = feature && !PUBLIC_TABS.has(pendingAuthTab)
     ? `${isLogin ? "登录" : "注册"}后进入「${feature}」。`
-    : isLogin ? "登录后可访问工作台与学习记录。" : "选择学生或教师身份。";
+    : isLogin ? "登录后按账号身份显示对应功能。" : "选择学生或教师身份。";
   setAuthStatus("");
 }
 

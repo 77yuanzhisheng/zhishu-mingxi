@@ -145,60 +145,77 @@ button:disabled {
 .home-primary:hover { background: var(--primary-dark); }
 .home-secondary { border-color: var(--line); color: var(--text); background: var(--surface); }
 .home-secondary:hover { color: var(--primary-dark); background: #e6f2ee; }
-.home-guest-label { margin: 13px 0 0; color: var(--muted); font-size: 13px; }
-
-.home-demo {
+.home-map {
   min-width: 0;
-  padding: clamp(18px, 3vw, 30px);
-  border-radius: 16px;
-  color: #f5fbf9;
-  background: var(--navy);
+  padding: clamp(17px, 3vw, 30px);
+  border: 1px solid #c5dad2;
+  border-radius: 12px;
+  background: #edf5ee;
 }
 
-.demo-heading { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
-.demo-heading h2 { margin: 0 0 4px; font-size: 19px; }
-.demo-heading p { margin: 0; color: #c0d5db; font-size: 13px; line-height: 1.55; }
-.demo-formula { color: var(--mint); font: 26px/1.2 Georgia, serif; white-space: nowrap; }
-
-.demo-inputs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin: 18px 0 12px;
-}
-
-.demo-toggle {
+.home-map h2 { margin: 0 0 14px; font-size: 20px; }
+.home-map-topics {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid #62818a;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.home-map-topics button {
+  min-height: 38px;
+  padding: 5px 11px;
+  border: 1px solid #bdd4cb;
+  border-radius: 6px;
+  color: var(--navy);
+  background: #f9fcf9;
+  font-size: 13px;
+}
+
+.home-map-topics button:hover { border-color: var(--primary); }
+.home-map-topics button[aria-pressed="true"] { border-color: var(--primary); color: #fff; background: var(--primary); }
+
+.home-map-path {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 15px 0 0;
+  padding: 26px 4px 23px;
+  border: 1px solid #d6e4db;
   border-radius: 7px;
-  background: #234752;
-  color: #fff;
+  background: radial-gradient(circle, #c9ded2 1px, #f8fbf7 1.25px) 0 0 / 13px 13px;
+  list-style: none;
 }
 
-.demo-toggle:hover { background: #335962; }
-.demo-toggle[aria-pressed="true"] { border-color: var(--mint); color: var(--navy); background: var(--mint); }
-.demo-toggle[aria-pressed="true"]:hover { background: #d5f2e7; }
-.demo-toggle > span { font: 20px Georgia, serif; }
-
-.demo-table {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0 3px;
-  background: transparent;
-  text-align: center;
-  font-size: 14px;
+.home-map-path::before {
+  content: "";
+  position: absolute;
+  inset: 57px 14% auto;
+  border-top: 1px solid #548677;
 }
-.demo-table th { color: #c0d5db; background: transparent; font: 16px Georgia, serif; }
-.demo-table td, .demo-table th { min-width: 0; padding: 7px 4px; border: 0; }
-.demo-table td { background: #234752; }
-.demo-table td:first-child { border-radius: 5px 0 0 5px; }
-.demo-table td:last-child { border-radius: 0 5px 5px 0; }
-.demo-table tr[aria-current="true"] td { color: var(--navy); background: var(--mint); font-weight: 700; }
-.demo-result { margin: 13px 0 0; color: #edf9f4; font-size: 13px; line-height: 1.6; }
+
+.home-map-path li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 8px;
+  color: var(--navy);
+  font-size: 13px;
+}
+
+.home-map-path li > span {
+  display: grid;
+  width: 64px;
+  height: 64px;
+  place-items: center;
+  border: 1px solid #75a58f;
+  border-radius: 50%;
+  background: #e4f1e7;
+  font: 18px/1 Georgia, serif;
+  white-space: nowrap;
+}
+.home-map-path li:last-child > span { border-color: var(--navy); color: #fff; background: var(--navy); }
+.home-map-path strong { padding: 1px 3px; border-radius: 4px; background: #f8fbf7; }
+.home-map-caption { min-height: 3.3em; margin: 12px 0 0; color: var(--muted); font-size: 14px; line-height: 1.65; }
 
 .home-features { padding: 25px 0 48px; border-top: 1px solid var(--line); }
 .home-features h2 { margin: 0 0 15px; font-size: 20px; }
@@ -232,7 +249,6 @@ button:disabled {
 .site-home :focus-visible,
 .sidebar :focus-visible,
 .auth-dialog :focus-visible { outline: 3px solid #278575; outline-offset: 3px; }
-.home-demo :focus-visible,
 .sidebar :focus-visible { outline-color: var(--mint); }
 #homeTitle:focus,
 #pageTitle:focus { outline: none; }
@@ -3032,7 +3048,6 @@ th {
 @media (max-width: 380px) {
   .home-feature-grid { grid-template-columns: minmax(0, 1fr); }
   .home-hero-actions { gap: 8px; }
-  .demo-formula { font-size: 20px; }
 }
 
 /* 个性化学习路径（三段式）样式 */
