@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>知数·明析｜离散数学智能学习平台</title>
-  <link rel="stylesheet" href="/style.css?v=50">
+  <link rel="stylesheet" href="/style.css?v=51">
   <!-- 教师端修复专用样式。写在这里（而非 style.css）是为了不引出第三个 ?v= 版本号，
        避免与其它补丁包的缓存击穿改动相互覆盖。 -->
   <style>
@@ -98,38 +98,19 @@
           </div>
         </div>
 
-        <section class="home-map" aria-labelledby="homeMapTitle">
-          <h2 id="homeMapTitle">课程地图</h2>
-          <div class="home-map-topics" role="group" aria-label="课程主题">
-            <button type="button" data-course-topic="logic" aria-pressed="true">命题逻辑</button>
-            <button type="button" data-course-topic="sets" aria-pressed="false">集合与关系</button>
-            <button type="button" data-course-topic="graph" aria-pressed="false">图论</button>
+        <section class="bridge-challenge" aria-labelledby="bridgeTitle">
+          <div class="bridge-heading">
+            <h2 id="bridgeTitle">七桥挑战</h2>
+            <button id="bridgeReplay" class="bridge-replay" type="button" aria-label="重播七桥挑战">↻ 重播</button>
           </div>
-          <div aria-live="polite">
-            <div data-course-map="logic">
-              <ol class="home-map-path" aria-label="命题逻辑学习路径">
-                <li><span aria-hidden="true">∧</span><strong>联结词</strong></li>
-                <li><span aria-hidden="true">P ∧ Q</span><strong>复合命题</strong></li>
-                <li><span aria-hidden="true">0 / 1</span><strong>真值表</strong></li>
-              </ol>
-              <p class="home-map-caption">用联结词构造复合命题，再用真值表验证它在不同条件下是否成立。</p>
-            </div>
-            <div data-course-map="sets" hidden>
-              <ol class="home-map-path" aria-label="集合与关系学习路径">
-                <li><span aria-hidden="true">A, B</span><strong>集合</strong></li>
-                <li><span aria-hidden="true">(a, b)</span><strong>有序对</strong></li>
-                <li><span aria-hidden="true">a R b</span><strong>二元关系</strong></li>
-              </ol>
-              <p class="home-map-caption">把集合中的元素配成有序对，再选出满足条件的配对，组成二元关系。</p>
-            </div>
-            <div data-course-map="graph" hidden>
-              <ol class="home-map-path" aria-label="图论学习路径">
-                <li><span aria-hidden="true">V, E</span><strong>顶点与边</strong></li>
-                <li><span aria-hidden="true">w(e)</span><strong>带权图</strong></li>
-                <li><span aria-hidden="true">d(s, t)</span><strong>最短路径</strong></li>
-              </ol>
-              <p class="home-map-caption">给图中的边标上距离，寻找两个顶点之间总距离最短的路线。</p>
-            </div>
+          <p class="bridge-question">每座桥恰好走一次，能走完吗？</p>
+          <canvas id="bridgeMap" width="840" height="440" aria-hidden="true"></canvas>
+          <div class="bridge-result" aria-live="polite" aria-atomic="true">
+            <strong id="bridgeVerdict">从地图到图论</strong>
+            <p id="bridgeExplanation">把陆地看作节点，把桥看作连接节点的边。</p>
+          </div>
+          <div class="bridge-controls">
+            <button id="bridgeRemove" type="button">移除中间桥</button>
           </div>
         </section>
       </section>
@@ -217,12 +198,9 @@
         </div>
       </nav>
 
-      <div class="system-card" data-account-only hidden>
-        <span class="status-dot" id="statusDot"></span>
-        <div>
-          <p>后端状态</p>
-          <strong id="statusText">检测中</strong>
-        </div>
+      <div class="sidebar-account" data-account-only hidden>
+        <div><strong id="currentUserName">未登录</strong><span id="currentUserRole">--</span></div>
+        <button class="ghost-button" id="logoutButton" type="button">退出</button>
       </div>
     </aside>
 
@@ -235,10 +213,6 @@
           <div class="guest-actions">
             <button class="ghost-button" type="button" data-auth-mode="register">注册</button>
             <button class="ghost-button" type="button" data-auth-mode="login">登录</button>
-          </div>
-          <div class="account-menu" data-account-only hidden>
-            <div><strong id="currentUserName">未登录</strong><span id="currentUserRole">--</span></div>
-            <button class="ghost-button" id="logoutButton" type="button">退出</button>
           </div>
           <!-- 待审批/被拒教师的提示条。默认 hidden，由 applyAuthenticatedUser 按角色填。 -->
           <div id="accountNotice" class="inline-status" hidden></div>
@@ -742,11 +716,9 @@
             </div>
             <div class="study-card">
               <h4>学情记录</h4>
-              <p>每次提交答案都会记录 answer 事件，正确与否会影响“已掌握/薄弱”的判断。</p>
             </div>
             <div class="study-card">
               <h4>下一步</h4>
-              <p>答完题后进入“学情面板”，点击刷新学情查看掌握度变化。</p>
             </div>
           </aside>
           <aside id="gradingResultPanel" class="insight-panel grading-result-panel" hidden>
@@ -1016,6 +988,7 @@
   <script src="/grading-utils.js?v=4"></script>
   <script src="/team4-utils.js?v=7"></script>
   <script src="/chat-stream-utils.js?v=1"></script>
-  <script defer src="/app.js?v=77"></script>
+  <script defer src="/app.js?v=78"></script>
+  <script defer src="/seven-bridges.js?v=1"></script>
 </body>
 </html>

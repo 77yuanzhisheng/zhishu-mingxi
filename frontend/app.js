@@ -631,18 +631,6 @@ authGate.addEventListener("cancel", (event) => {
   dismissAuthGate();
 });
 
-const courseTopics = document.querySelectorAll("[data-course-topic]");
-const courseMaps = document.querySelectorAll("[data-course-map]");
-courseTopics.forEach((button) => {
-  button.addEventListener("click", () => {
-    courseTopics.forEach((topic) => {
-      topic.setAttribute("aria-pressed", String(topic === button));
-    });
-    courseMaps.forEach((map) => {
-      map.hidden = map.dataset.courseMap !== button.dataset.courseTopic;
-    });
-  });
-});
 window.addEventListener("resize", () => extendedToolState.hasseChart?.resize());
 document.getElementById("reloadTextbookFrame")?.addEventListener("click", () => {
   const frame = document.getElementById("textbookFrame");
@@ -884,7 +872,6 @@ async function bootstrapApp() {
 function startAuthenticatedApp(tab, updateHistory) {
   applyAuthenticatedUser();
   switchTab(tab, updateHistory);
-  checkStatus();
   if (graphState.loaded) {
     refreshGraphMastery().then(() => {
       if (getTabFromLocation() !== "graph") return;
@@ -1211,25 +1198,6 @@ function getTabFromLocation() {
   if (["/truth-table", "/relation", "/tools"].includes(path)) return "tools";
   if (path === "/chat") return "chat";
   return Object.entries(tabRoutes).find(([, route]) => route === path)?.[0] || "home";
-}
-
-async function checkStatus() {
-  const dot = document.getElementById("statusDot");
-  const text = document.getElementById("statusText");
-  dot.className = "status-dot";
-  text.textContent = "检测中";
-
-  try {
-    const apiResponse = await fetch(`${API_BASE_URL}/api/health`);
-    if (!apiResponse.ok) {
-      throw new Error("服务异常");
-    }
-    dot.className = "status-dot ok";
-    text.textContent = "统一后端与工具已连接";
-  } catch (error) {
-    dot.className = "status-dot error";
-    text.textContent = "服务未全部连接";
-  }
 }
 
 async function handleAsk() {
@@ -1978,7 +1946,7 @@ function addMessage(text, type) {
 function updateMessage(message, text, channel = null) {
   message.innerHTML = "";
 
-  if (channel) {
+  if (channel?.kind === "agent") {
     const meta = document.createElement("div");
     meta.className = `message-channel ${channel.kind}`;
     meta.innerHTML = `<span></span><strong>${escapeHtml(channel.label)}</strong>`;
