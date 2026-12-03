@@ -182,5 +182,10 @@
 
   replayButton.addEventListener("click", replay);
   removeButton.addEventListener("click", removeBridge);
-  replay();
+  const dialog = document.getElementById("bridgeChallenge");
+  document.getElementById("openBridgeChallenge").addEventListener("click", () => {
+    dialog.showModal();
+    replay();
+  });
+  dialog.addEventListener("close", () => cancelAnimationFrame(frameId));
 })();

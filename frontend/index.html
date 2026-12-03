@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>知数·明析｜离散数学智能学习平台</title>
-  <link rel="stylesheet" href="/style.css?v=51">
+  <title>推理大拿｜离散数学智学平台</title>
+  <link rel="stylesheet" href="/style.css?v=52">
   <!-- 教师端修复专用样式。写在这里（而非 style.css）是为了不引出第三个 ?v= 版本号，
        避免与其它补丁包的缓存击穿改动相互覆盖。 -->
   <style>
@@ -75,8 +75,7 @@
     <header class="home-header">
       <div class="home-inner home-header-row">
         <a class="site-brand" href="/" data-site-tab="home">
-          <span class="site-mark" aria-hidden="true">∴</span>
-          <strong>知数·明析</strong>
+          <strong>离散数学智学平台</strong>
         </a>
         <div class="home-header-actions">
           <button class="ghost-button" type="button" data-auth-mode="register">注册</button>
@@ -89,43 +88,71 @@
     <main class="home-inner">
       <section class="home-hero" aria-labelledby="homeTitle">
         <div class="home-intro">
-          <p class="home-subject">离散数学智能学习平台</p>
-          <h1 id="homeTitle" tabindex="-1">从看懂概念<br>到验证推理</h1>
-          <p class="home-description">用知识图谱理清概念之间的关系，用交互教材、AI 问答和练习走完一道题的推理过程。</p>
+          <h1 id="homeTitle" tabindex="-1">推理大拿</h1>
+          <p class="home-description">想明白，再下结论。</p>
           <div class="home-hero-actions">
-            <a class="home-primary" href="/knowledge-graph" data-site-tab="graph">浏览知识图谱</a>
-            <button class="home-secondary" type="button" data-site-tab="dashboard">进入学习工作台 <span aria-hidden="true">↗</span></button>
+            <button class="home-primary" type="button" data-site-tab="dashboard">进入学习工作台 <span aria-hidden="true">→</span></button>
+            <a class="home-secondary" href="/knowledge-graph" data-site-tab="graph">知识图谱 <span aria-hidden="true">→</span></a>
           </div>
         </div>
 
-        <section class="bridge-challenge" aria-labelledby="bridgeTitle">
-          <div class="bridge-heading">
-            <h2 id="bridgeTitle">七桥挑战</h2>
-            <button id="bridgeReplay" class="bridge-replay" type="button" aria-label="重播七桥挑战">↻ 重播</button>
+        <section class="course-map" aria-labelledby="courseMapTitle">
+          <h2 id="courseMapTitle">课程地图</h2>
+          <div class="course-topics" role="tablist" aria-label="课程主题">
+            <button id="courseLogicTab" type="button" role="tab" aria-controls="courseLogic" aria-selected="true">命题逻辑</button>
+            <button id="courseSetTab" type="button" role="tab" aria-controls="courseSet" aria-selected="false" tabindex="-1">集合与关系</button>
+            <button id="courseGraphTab" type="button" role="tab" aria-controls="courseGraph" aria-selected="false" tabindex="-1">图论</button>
           </div>
-          <p class="bridge-question">每座桥恰好走一次，能走完吗？</p>
-          <canvas id="bridgeMap" width="840" height="440" aria-hidden="true"></canvas>
-          <div class="bridge-result" aria-live="polite" aria-atomic="true">
-            <strong id="bridgeVerdict">从地图到图论</strong>
-            <p id="bridgeExplanation">把陆地看作节点，把桥看作连接节点的边。</p>
-          </div>
-          <div class="bridge-controls">
-            <button id="bridgeRemove" type="button">移除中间桥</button>
+          <div id="courseViewport" class="course-viewport">
+            <div id="courseLogic" class="course-slide" role="tabpanel" aria-labelledby="courseLogicTab">
+              <ol class="course-logic" aria-label="从联结词到真值表">
+                <li><span>∧</span><strong>联结词</strong></li>
+                <li><span>P ∧ Q</span><strong>复合命题</strong></li>
+                <li><span>0 / 1</span><strong>真值表</strong></li>
+              </ol>
+            </div>
+            <div id="courseSet" class="course-slide" role="tabpanel" aria-labelledby="courseSetTab" inert>
+              <figure>
+                <canvas id="courseVenn" width="1000" height="404" aria-hidden="true"></canvas>
+                <figcaption>交集 <span class="course-math">A ∩ B</span></figcaption>
+              </figure>
+            </div>
+            <div id="courseGraph" class="course-slide" role="tabpanel" aria-labelledby="courseGraphTab" inert>
+              <figure>
+                <canvas id="courseGraphDiagram" width="1000" height="404" aria-hidden="true"></canvas>
+                <figcaption>路径 <span class="course-math">A → B → D</span></figcaption>
+              </figure>
+              <button id="openBridgeChallenge" class="course-example" type="button" aria-haspopup="dialog">体验七桥挑战 <span aria-hidden="true">→</span></button>
+            </div>
           </div>
         </section>
       </section>
 
-      <section class="home-features" aria-labelledby="homeFeaturesTitle">
-        <h2 id="homeFeaturesTitle">学习与教学入口</h2>
-        <div class="home-feature-grid">
-          <button class="home-feature" type="button" data-site-tab="textbook"><span aria-hidden="true">∈</span><strong>交互式教材</strong><small>按章节学习，用交互示例验证定义。</small></button>
-          <button class="home-feature" type="button" data-site-tab="chat"><span aria-hidden="true">?</span><strong>课程问答</strong><small>围绕知识点提问，查看推理和参考资料。</small></button>
-          <button class="home-feature" type="button" data-site-tab="tools"><span aria-hidden="true">∧</span><strong>算法工具</strong><small>运行真值表、关系性质与图论算法。</small></button>
-          <button class="home-feature" type="button" data-site-tab="learning"><span aria-hidden="true">⊢</span><strong>学情分析</strong><small>学生查看个人进度，教师查看班级学情。</small></button>
-        </div>
-      </section>
+      <nav class="home-features" aria-label="学习与教学入口">
+        <button class="home-feature" type="button" data-site-tab="textbook">交互式教材 <span aria-hidden="true">→</span></button>
+        <button class="home-feature" type="button" data-site-tab="chat">课程问答 <span aria-hidden="true">→</span></button>
+        <button class="home-feature" type="button" data-site-tab="tools">算法工具 <span aria-hidden="true">→</span></button>
+        <button class="home-feature" type="button" data-site-tab="learning">学情分析 <span aria-hidden="true">→</span></button>
+      </nav>
     </main>
   </div>
+
+  <dialog id="bridgeChallenge" class="bridge-challenge" aria-labelledby="bridgeTitle">
+    <div class="bridge-heading">
+      <h2 id="bridgeTitle">七桥挑战</h2>
+      <form method="dialog"><button class="ghost-button" type="submit">关闭</button></form>
+    </div>
+    <p class="bridge-question">每座桥恰好走一次，能走完吗？</p>
+    <canvas id="bridgeMap" width="840" height="440" aria-hidden="true"></canvas>
+    <div class="bridge-result" aria-live="polite" aria-atomic="true">
+      <strong id="bridgeVerdict">从地图到图论</strong>
+      <p id="bridgeExplanation">把陆地看作节点，把桥看作连接节点的边。</p>
+    </div>
+    <div class="bridge-controls">
+      <button id="bridgeRemove" type="button">移除中间桥</button>
+      <button id="bridgeReplay" class="ghost-button" type="button">重播</button>
+    </div>
+  </dialog>
 
   <dialog id="authGate" class="auth-dialog" aria-labelledby="authTitle" aria-describedby="authSubtitle">
       <div class="auth-panel">
@@ -989,6 +1016,7 @@
   <script src="/team4-utils.js?v=7"></script>
   <script src="/chat-stream-utils.js?v=1"></script>
   <script defer src="/app.js?v=78"></script>
-  <script defer src="/seven-bridges.js?v=1"></script>
+  <script defer src="/course-map.js?v=1"></script>
+  <script defer src="/seven-bridges.js?v=2"></script>
 </body>
 </html>
