@@ -902,10 +902,21 @@ async function restoreAuthSession() {
 
 function showAuthGate({ tab = null, mode = "login", message = "" } = {}) {
   pendingAuthTab = tab;
+  const loginForm = document.getElementById("loginForm");
+  loginForm.reset();
+  const fillDemo = mode === "login" && !message && tab
+    && !PUBLIC_TABS.has(tab) && !ROLE_BLOCKED_TABS.student.has(tab) && tab !== "teacherApproval";
+  if (fillDemo) {
+    loginForm.elements.username.value = DEMO_ACCOUNTS[1].username;
+    loginForm.elements.password.value = DEMO_ACCOUNTS[1].password;
+  }
+  document.getElementById("demoLoginHint").hidden = !fillDemo;
   setAuthMode(mode);
   if (message) setAuthStatus(message, "error");
   if (!authGate.open) authGate.showModal();
-  authGate.querySelector("form:not([hidden]) input").focus();
+  const focusTarget = fillDemo ? loginForm.querySelector('button[type="submit"]')
+    : authGate.querySelector("form:not([hidden]) input");
+  focusTarget.focus();
 }
 
 function closeAuthGate() {
