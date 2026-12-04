@@ -18,6 +18,10 @@
 3. **不要往服务器传 `.env`**。
 4. 前端改完**必须同时**更新 `index.html` 里的 `app.js?v=`（缓存钥匙），否则手机浏览器会继续吃旧脚本。
 
+## 小析学习伴侣
+
+前端镜像需同时更新 `frontend/index.html`、`frontend/app.js`、`frontend/xiaoxi-companion.js` 和 `frontend/xiaoxi-companion.css`。将 `deploy/teacher-feedback-20260914/textbook/index.html` 覆盖到站点根目录的 `textbook/index.html`，由该页面向学习伴侣提供当前章节和知识点。答疑沿用现有的 `POST /chat` 接口。
+
 ## 上线步骤（照这个来）
 
 ```bash

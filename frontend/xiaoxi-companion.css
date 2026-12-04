@@ -1,0 +1,262 @@
+#xiaoxiCompanion {
+  --xiaoxi-ink: #10263d;
+  --xiaoxi-blue: #145ea6;
+  --xiaoxi-line: #cfdeee;
+  --xiaoxi-inset: clamp(12px, 2.4vw, 28px);
+  position: fixed;
+  inset-inline-end: var(--xiaoxi-inset);
+  bottom: calc(var(--xiaoxi-inset) + env(safe-area-inset-bottom));
+  z-index: 100;
+  color: var(--xiaoxi-ink);
+  font-family: inherit;
+}
+
+#xiaoxiCompanion *, #xiaoxiCompanion *::before, #xiaoxiCompanion *::after { box-sizing: border-box; }
+#xiaoxiCompanion [hidden] { display: none !important; }
+#xiaoxiCompanion button { font: inherit; cursor: pointer; }
+#xiaoxiCompanion button:disabled { opacity: .6; cursor: wait; }
+#xiaoxiCompanion :focus-visible { outline: 2px solid #3186d1; outline-offset: 3px; }
+
+.xiaoxi-launch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  padding: 0;
+  border: 1px solid var(--xiaoxi-line);
+  border-radius: 22px;
+  background: white;
+  box-shadow: 0 8px 24px #162a4340;
+}
+
+.xiaoxi-badge {
+  position: absolute;
+  top: -7px;
+  right: -4px;
+  padding: 2px 7px;
+  border: 2px solid white;
+  border-radius: 12px;
+  background: #136a60;
+  color: white;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.xiaoxi-robot {
+  position: relative;
+  display: block;
+  width: 39px;
+  height: 34px;
+  margin-top: 5px;
+  border: 1.5px solid #173855;
+  border-radius: 48% 48% 46% 46%;
+  background: #eef8ff;
+  box-shadow: -7px 1px 0 -5px #2a82c8, 7px 1px 0 -5px #2a82c8;
+}
+
+.xiaoxi-robot::before {
+  position: absolute;
+  content: "";
+  left: calc(50% - 1px);
+  bottom: 100%;
+  width: 2px;
+  height: 5px;
+  background: #173855;
+}
+
+.xiaoxi-robot::after {
+  position: absolute;
+  content: "";
+  left: calc(50% - 3px);
+  top: -9px;
+  width: 6px;
+  height: 6px;
+  border: 1px solid #173855;
+  border-radius: 50%;
+  background: #8ad6cb;
+}
+
+.xiaoxi-robot i {
+  position: absolute;
+  inset: 4px 4px 8px;
+  border-radius: 45%;
+  background: #1469b5;
+}
+
+.xiaoxi-robot i::before {
+  position: absolute;
+  content: "";
+  top: 6px;
+  left: 5px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 13px 0 white;
+}
+
+.xiaoxi-robot b {
+  position: absolute;
+  width: 9px;
+  height: 6px;
+  top: 13px;
+  left: calc(50% - 4.5px);
+  border-bottom: 1.5px solid white;
+  border-radius: 50%;
+}
+
+.xiaoxi-robot em {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  bottom: 2px;
+  left: calc(50% - 3px);
+  border: 1px solid #255354;
+  border-radius: 50%;
+  background: #a8ded0;
+}
+
+.xiaoxi-panel {
+  position: absolute;
+  right: 74px;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(400px, calc(100vw - 74px - 2 * var(--xiaoxi-inset)));
+  max-height: min(680px, calc(100dvh - 2 * var(--xiaoxi-inset) - env(safe-area-inset-bottom)));
+  overflow: hidden;
+  border: 1px solid var(--xiaoxi-line);
+  border-radius: 23px;
+  background: white;
+  box-shadow: 0 22px 60px #14294042;
+  text-align: start;
+  font-size: 14px;
+}
+
+.xiaoxi-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px;
+  background: #10263d;
+  color: white;
+}
+
+.xiaoxi-avatar {
+  flex: 0 0 48px;
+  display: grid;
+  place-items: center;
+  height: 48px;
+  border-radius: 15px;
+  background: #edf6ff;
+}
+
+#xiaoxiCompanion h2 { margin: 0; color: white; font-size: 17px; line-height: 1.3; }
+.xiaoxi-header p { margin: 4px 0 0; color: #bde2dd; font-size: 12px; }
+.xiaoxi-close {
+  margin-inline-start: auto;
+  flex: 0 0 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: white;
+  font-size: 23px !important;
+}
+.xiaoxi-close:hover { background: #ffffff20; }
+
+.xiaoxi-context {
+  display: flex;
+  gap: 9px;
+  padding: 10px 15px;
+  background: #eaf5f2;
+  color: #145f57;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.xiaoxi-context strong { flex: 0 0 auto; }
+.xiaoxi-context span { overflow-wrap: anywhere; }
+
+.xiaoxi-main {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 15px;
+}
+.xiaoxi-welcome {
+  margin: 0 0 12px;
+  padding: 11px 13px;
+  border-radius: 4px 14px 14px;
+  background: #f0f5fb;
+  line-height: 1.6;
+}
+.xiaoxi-quick { display: grid; gap: 7px; }
+.xiaoxi-quick button, .xiaoxi-retry {
+  padding: 8px 10px;
+  border: 1px solid #afc8e3;
+  border-radius: 10px;
+  background: white;
+  color: var(--xiaoxi-ink);
+  text-align: start;
+}
+.xiaoxi-quick span { display: inline-block; width: 1.35em; color: var(--xiaoxi-blue); }
+.xiaoxi-quick button:hover, .xiaoxi-retry:hover { background: #edf5fd; }
+
+.xiaoxi-messages:not(:empty) { display: grid; gap: 8px; margin-top: 12px; }
+.xiaoxi-message {
+  width: fit-content;
+  max-width: 90%;
+  overflow-wrap: anywhere;
+  overflow-x: auto;
+  padding: 8px 12px;
+  border-radius: 12px;
+  line-height: 1.6;
+}
+.xiaoxi-user { justify-self: end; background: #145ea6; color: white; white-space: pre-wrap; }
+.xiaoxi-assistant { justify-self: start; background: #f0f5fb; }
+.xiaoxi-assistant > :first-child { margin-top: 0; }
+.xiaoxi-assistant > :last-child { margin-bottom: 0; }
+.xiaoxi-status { margin: 10px 0 5px; color: #465f77; }
+
+.xiaoxi-form {
+  display: flex;
+  gap: 8px;
+  padding: 10px;
+  border-top: 1px solid var(--xiaoxi-line);
+}
+.xiaoxi-form textarea {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  max-height: 120px;
+  padding: 10px;
+  resize: vertical;
+  border: 1px solid #b7cde4;
+  border-radius: 10px;
+  background: white;
+  color: var(--xiaoxi-ink);
+  font: inherit;
+}
+.xiaoxi-form button {
+  flex: 0 0 45px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--xiaoxi-blue);
+  color: white;
+  font-size: 23px !important;
+}
+.xiaoxi-form button:hover { background: #104b86; }
+
+@media (max-width: 600px) {
+  .xiaoxi-panel {
+    right: 0;
+    bottom: 72px;
+    width: min(400px, calc(100vw - 2 * var(--xiaoxi-inset)));
+    max-height: calc(100dvh - 72px - 2 * var(--xiaoxi-inset) - env(safe-area-inset-bottom));
+  }
+  .xiaoxi-form textarea { font-size: 16px; }
+}

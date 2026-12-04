@@ -1006,6 +1006,7 @@ function openSectionGraph(secId){
   const el=_sid('kgwrap');if(el)el.scrollIntoView({behavior:'smooth'});
 }
 function renderCrumbs(){
+  refreshHostXiaoxi();
   const c=_sid('crumbs');
   if(curCourseGraph){c.innerHTML='<span class="crumb lv0" onclick="renderOverview()">课程总览</span> <span>›</span> <b style="display:inline-flex;align-items:center;gap:5px">'+ICO_MAP+'<span>课程图谱</span></b>';return;}
   if(curBoardId){const b=KG_BOARDS.find(x=>x.id===curBoardId);if(b){c.innerHTML='<span class="crumb lv0" onclick="renderOverview()">课程总览</span> <span>›</span> <b style="display:inline-flex;align-items:center;gap:5px">'+ICO_MAP+'<span>'+b.name+'图谱</span></b>';return;}}
@@ -1957,6 +1958,7 @@ function secTabShow(id){
   if(view)view.querySelectorAll('.tab-pane').forEach(p=>p.classList.toggle('active',p.id==='tab-'+id));
   const pane=_sid('tab-'+id);
   if(pane&&!pane.dataset.ts){pane.dataset.ts='1';typeset(pane);}
+  refreshHostXiaoxi();
 }
 /* 高亮当前 K tab 原文块中的 P 锚点标签（核心内容已隐藏 P 标签，定位留在本 tab） */
 function selfFlash(el){
@@ -2192,13 +2194,35 @@ function qToggle(btn){
 let qaContext=null;
 let qaTrigger=null;
 
-function showCurrentQa(){
+function currentQaMeta(){
   const activeTab=document.querySelector('#secTabs .sec-tab.active');
   const tab=activeTab?.dataset.tab||'';
   const m=tab.startsWith('k-')?kpMeta(tab.slice(2)):null;
-  if(m){openQa(m);return;}
-  const ch=chById(curChId),sec=secById(curSecId);
-  if(ch&&sec)openQa({ch,sec});
+  return m||{ch:chById(curChId),sec:secById(curSecId)};
+}
+
+function xiaoxiTextbookContext({ch,sec,kp}){
+  const labels=[ch&&plain(ch.title),sec&&plain(sec.title),kp&&plain(kp.title)].filter(Boolean);
+  return {
+    key:'book:'+(kp?.id||sec?.id||ch?.id||'overview'),
+    label:labels.join(' / ')||'交互式教材 · 课程总览',
+    notes:kp?.points.map(p=>plain(p.title)).join('、').slice(0,360)
+  };
+}
+
+window.getXiaoxiTextbookContext=()=>xiaoxiTextbookContext(currentQaMeta());
+
+function refreshHostXiaoxi(){
+  if(window.parent===window)return;
+  // 章节切换会重建标签页，等当前渲染结束再读知识点。
+  queueMicrotask(()=>{
+    try{window.parent.refreshXiaoxiFromTextbook?.(window);}catch{}
+  });
+}
+
+function showCurrentQa(){
+  const m=currentQaMeta();
+  if(m.ch&&m.sec)openQa(m);
 }
 
 function showQa(kpId){
@@ -2207,6 +2231,11 @@ function showQa(kpId){
 }
 
 function openQa(m,autoExplain=false){
+  if(window.parent!==window){
+    try{
+      if(window.parent.openXiaoxiFromTextbook?.(window,xiaoxiTextbookContext(m)))return;
+    }catch{}
+  }
   const {ch,sec,kp}=m;
   const kc=CONTENT[sec.id]?.kps?.[kp?.id]||{};
   const title=kp?.title||sec.title;

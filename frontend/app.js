@@ -658,6 +658,8 @@ window.addEventListener("popstate", async () => {
 });
 const authGate = document.getElementById("authGate");
 let pendingAuthTab = null;
+let stayOnPageAfterAuth = false;
+let xiaoxiCompanion;
 let pendingTextbookTarget = null;
 let practiceQuestionsRequest;
 let authRequest;
@@ -963,8 +965,9 @@ async function restoreAuthSession() {
   }
 }
 
-function showAuthGate({ tab = null, mode = "login", message = "" } = {}) {
+function showAuthGate({ tab = null, mode = "login", message = "", stayOnPage = false } = {}) {
   pendingAuthTab = tab;
+  stayOnPageAfterAuth = stayOnPage;
   demoLoginForm.reset();
   demoLoginHint.hidden = true;
   demoLoginButtons.forEach((button) => {
@@ -972,7 +975,8 @@ function showAuthGate({ tab = null, mode = "login", message = "" } = {}) {
   });
   const availableDemo = demoLoginButtons.find((button) => !button.hidden);
   demoLoginOptions.hidden = !availableDemo;
-  const prefillDemo = mode === "login" && !message && tab && !PUBLIC_TABS.has(tab) && availableDemo;
+  const prefillDemo = mode === "login" && !message && availableDemo
+    && (stayOnPage || (tab && !PUBLIC_TABS.has(tab)));
   if (prefillDemo) fillDemoLogin(availableDemo.dataset.demoRole);
   setAuthMode(mode);
   if (message) setAuthStatus(message, "error");
@@ -984,12 +988,13 @@ function showAuthGate({ tab = null, mode = "login", message = "" } = {}) {
 
 function closeAuthGate() {
   pendingAuthTab = null;
+  stayOnPageAfterAuth = false;
   authRequest?.abort();
   if (authGate.open) authGate.close();
 }
 
 function dismissAuthGate() {
-  const returnHome = !PUBLIC_TABS.has(getTabFromLocation());
+  const returnHome = !stayOnPageAfterAuth && !PUBLIC_TABS.has(getTabFromLocation());
   pendingTextbookTarget = null;
   closeAuthGate();
   if (returnHome) {
@@ -1037,7 +1042,9 @@ function setAuthMode(mode) {
   document.getElementById("showRegisterButton").setAttribute("aria-pressed", String(!isLogin));
   document.getElementById("authTitle").textContent = isLogin ? "登录学习空间" : "创建学习账户";
   const feature = titles[pendingAuthTab];
-  document.getElementById("authSubtitle").textContent = feature && !PUBLIC_TABS.has(pendingAuthTab)
+  document.getElementById("authSubtitle").textContent = stayOnPageAfterAuth
+    ? `${isLogin ? "登录" : "注册"}后可以继续向小析提问。`
+    : feature && !PUBLIC_TABS.has(pendingAuthTab)
     ? `${isLogin ? "登录" : "注册"}后进入「${feature}」。`
     : isLogin ? "登录后按账号身份显示对应功能。" : "选择学生或教师身份。";
   setAuthStatus("");
@@ -1085,13 +1092,14 @@ async function submitAuth(path, payload, form) {
     localStorage.setItem(AUTH_TOKEN_KEY, data.token);
     const destination = pendingAuthTab || getTabFromLocation();
     const currentTab = getTabFromLocation();
-    const nextTab = destination === "home" ? "dashboard" : destination;
+    const keepPage = stayOnPageAfterAuth;
+    const nextTab = keepPage ? currentTab : destination === "home" ? "dashboard" : destination;
     authRequest = null;
     closeAuthGate();
     form.reset();
     setAuthStatus("");
     startAuthenticatedApp(nextTab, nextTab !== currentTab);
-    document.getElementById("pageTitle").focus();
+    if (!keepPage) document.getElementById("pageTitle").focus();
   } catch (error) {
     if (!request.signal.aborted) setAuthStatus(error.message, "error");
   } finally {
@@ -1178,7 +1186,10 @@ function switchTab(tabName, updateHistory = true) {
     window.history.pushState({ tab: tabName }, "", tabRoutes[tabName]);
     window.scrollTo(0, 0);
   }
-  if (home) return true;
+  if (home) {
+    xiaoxiCompanion?.contextChanged();
+    return true;
+  }
 
   if (!updateHistory) {
     const path = window.location.pathname.replace(/\/$/, "");
@@ -1263,6 +1274,7 @@ function switchTab(tabName, updateHistory = true) {
       pendingTextbookTarget = null;
     }
   }
+  xiaoxiCompanion?.contextChanged();
   return true;
 }
 
@@ -2908,6 +2920,7 @@ function gotoGraphHistoryStep(step) {
 function displayNodeInGraph(node, options = {}) {
   if (!node) return;
   graphState.selectedNode = node;
+  xiaoxiCompanion?.refresh();
   setCurrentLearningNode(node);
   showGraphNodeDetail(node);
   loadGraphNodeKnowledge(node);
@@ -7808,4 +7821,81 @@ window.openTextbookKP = function (kpId) {
 window.openTextbookSection = function (secId) {
   pendingTextbookTarget = { sectionId: secId };
   switchTab("textbook");
+};
+
+function currentXiaoxiContext() {
+  const tab = getTabFromLocation();
+  if (tab === "textbook" && document.getElementById("textbook").classList.contains("active")) {
+    const frame = document.getElementById("textbookFrame");
+    try {
+      const context = frame.contentWindow?.getXiaoxiTextbookContext?.();
+      if (context) return context;
+    } catch {
+      // 教材使用独立来源时，仍可围绕课程提问。
+    }
+    return { key: "textbook", label: "交互式教材" };
+  }
+  if (tab === "graph" && graphState.selectedNode) {
+    const { id, name, nodeId, mappingKind } = graphState.selectedNode;
+    return { key: `graph:${id}`, label: name, nodeId: mappingKind === "module_fallback" ? null : nodeId };
+  }
+  if (!document.getElementById("siteHome").hidden) {
+    const topic = document.querySelector('.course-topics [aria-selected="true"]');
+    if (topic) return { key: `home:${topic.id}`, label: topic.textContent.trim() };
+  }
+  return { key: "course", label: "离散数学" };
+}
+
+async function askXiaoxi({ message, context, sessionId, signal }) {
+  const response = await authenticatedFetch("/chat", {
+    method: "POST",
+    body: JSON.stringify({
+      user_id: getCurrentUserId(),
+      session_id: sessionId,
+      message,
+      ...(context.nodeId ? { node_id: context.nodeId } : {}),
+    }),
+    signal,
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw Object.assign(new Error("学习伴侣请求失败"), { status: response.status });
+  }
+  return { ...data, answer: window.Team4Utils.normalizeAgentAnswer(data) };
+}
+
+xiaoxiCompanion = window.XiaoxiCompanion?.mount({
+  getContext: currentXiaoxiContext,
+  getUser: () => authState.user?.user_id,
+  signIn: () => showAuthGate({ tab: getTabFromLocation(), stayOnPage: true }),
+  ask: askXiaoxi,
+  renderAnswer: (target, answer) => {
+    target.innerHTML = formatAnswerHtml(answer);
+    typesetMath(target);
+  },
+});
+
+const xiaoxiCourseTopics = document.querySelector(".course-topics");
+if (xiaoxiCompanion && xiaoxiCourseTopics) {
+  new MutationObserver(() => xiaoxiCompanion.refresh()).observe(xiaoxiCourseTopics, {
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["aria-selected"],
+  });
+}
+
+function isActiveXiaoxiTextbook(source) {
+  return source === document.getElementById("textbookFrame")?.contentWindow
+    && getTabFromLocation() === "textbook"
+    && document.getElementById("textbook").classList.contains("active");
+}
+
+window.openXiaoxiFromTextbook = function (source, context) {
+  if (!xiaoxiCompanion || !isActiveXiaoxiTextbook(source)) return false;
+  xiaoxiCompanion.open(context);
+  return true;
+};
+
+window.refreshXiaoxiFromTextbook = function (source) {
+  if (isActiveXiaoxiTextbook(source)) xiaoxiCompanion?.contextChanged();
 };
