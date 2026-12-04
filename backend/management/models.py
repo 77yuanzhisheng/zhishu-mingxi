@@ -83,6 +83,20 @@ class ClassStudentExamRecord(BaseModel):
     submitted_at: datetime
 
 
+class ClassStudentAnswerEvent(AnswerEvent):
+    """教师回看单条做题记录时附带的题目信息。
+
+    answer_events 本身只存 question_id / answer_text；题干和参考答案由
+    class_service.get_class_student_detail 反查题库后补上。查不到时保持 None，
+    前端显示「题目内容未找到」，不伪造内容。
+    """
+
+    question_content: str | None = None
+    correct_answer: str | None = None
+    question_source: Literal["practice", "exam", "unknown"] = "unknown"
+    exam_title: str | None = None
+
+
 class ClassStudentDetailResponse(BaseModel):
     """「班级管理 → 点学生」所需的个人学情与做题记录。
 
@@ -96,7 +110,7 @@ class ClassStudentDetailResponse(BaseModel):
     class_name: str
     student: ClassStudent
     report: LearningReport
-    answer_events: list[AnswerEvent]
+    answer_events: list[ClassStudentAnswerEvent]
     answer_event_total: int
     exam_results: list[ClassStudentExamRecord]
 

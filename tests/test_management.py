@@ -88,13 +88,13 @@ def test_class_student_detail_report_events_and_permissions(setup_users):
 
     create_answer_event(
         user_id=student_id,
-        question_id="q-pl-1",
+        question_id="q_bank_命题逻辑_Q1",
         question_type="single",
         module="命题逻辑",
         node_id="pl_02_02",
         is_correct=True,
         duration_ms=12000,
-        answer_text="A",
+        answer_text="你好吗？",
         database_path=database_path,
     )
     create_answer_event(
@@ -122,6 +122,19 @@ def test_class_student_detail_report_events_and_permissions(setup_users):
     assert detail.report.summary["overall_accuracy"] == 0.5
     assert len(detail.report.node_mastery) == 2
     assert detail.exam_results == []
+
+    # 题库里的题：能反查到题干与参考答案；查不到的历史题保持 None，不伪造。
+    bank_event = next(
+        item for item in detail.answer_events if item.question_id == "q_bank_命题逻辑_Q1"
+    )
+    assert bank_event.question_content == "下列哪个不是命题？"
+    assert bank_event.correct_answer == "你好吗？"
+    assert bank_event.question_source == "practice"
+    unknown_event = next(
+        item for item in detail.answer_events if item.question_id == "q-rel-1"
+    )
+    assert unknown_event.question_content is None
+    assert unknown_event.question_source == "practice"
 
     # admin 可以看；其他老师不可以；不在本班的学生按「找不到」处理，不泄露存在性。
     assert get_class_student_detail(

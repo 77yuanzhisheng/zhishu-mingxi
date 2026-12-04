@@ -4079,7 +4079,11 @@ async function submitPracticeAnswer(questionId, selectedIndex) {
     localStorage.setItem("learning_events", JSON.stringify(localEvents.slice(-100)));
   }
   // 同步写入学情事件（填空题/批阅题已上报，选择题补齐：供 path/report/时间线使用）
-  reportPracticeEvent(question, isCorrect, "", "single");
+  // 记录所选选项文本，教师回看时才能看到「学生选了什么」，而不只是对/错。
+  const selectedText = Array.isArray(question.options) && question.options[selectedIndex] !== undefined
+    ? `${String.fromCharCode(65 + selectedIndex)}. ${question.options[selectedIndex]}`
+    : "";
+  reportPracticeEvent(question, isCorrect, selectedText, "single");
 }
 
 function updatePracticeScore() {
@@ -5632,19 +5636,52 @@ function renderStudentDetailEvents(data) {
   if (!target) return;
   const events = Array.isArray(data.answer_events) ? data.answer_events : [];
   const total = Number(data.answer_event_total ?? events.length);
-  setTextById("studentDetailEventTotal", `共 ${total} 条，显示最近 ${events.length} 条`);
+  setTextById(
+    "studentDetailEventTotal",
+    `共 ${total} 条，显示最近 ${events.length} 条 · 点击任意一条展开题目与作答`
+  );
   if (!events.length) {
     target.className = "student-detail-list empty-state";
     target.textContent = "该生暂无做题记录。自测练习与考试中的作答会汇总到这里。";
     return;
   }
   const typeLabels = { single: "选择题", fill: "填空题", calc: "计算题", proof: "证明题", exam: "考试" };
+  const detailText = (value, fallback) => {
+    const text = String(value ?? "").trim();
+    return text
+      ? `<span class="student-detail-event-text">${escapeHtml(text)}</span>`
+      : `<span class="muted-line">${escapeHtml(fallback)}</span>`;
+  };
   target.className = "student-detail-list";
   target.innerHTML = events.map((item) => {
     const correct = item.is_correct === true ? "正确" : item.is_correct === false ? "错误" : "待判";
     const badge = item.is_correct === true ? "mastered" : item.is_correct === false ? "weak" : "learning";
     const seconds = Number(item.duration_ms) > 0 ? ` · 用时 ${Math.round(Number(item.duration_ms) / 1000)} 秒` : "";
-    return `<article><div><strong>${escapeHtml(studentDetailNodeName(item.node_id))}</strong><span>${typeLabels[item.question_type] || item.question_type || "练习"} · ${escapeHtml(formatDateTime(item.created_at))}${seconds}</span></div><span class="mastery-badge ${badge}">${correct}</span></article>`;
+    const answerText = String(item.answer_text || "").trim();
+    const answerFallback = item.question_type === "single"
+      ? "历史记录未保存选项（该功能上线前的答题）"
+      : "未填写作答";
+    const contentText = String(item.question_content || "").trim()
+      || "题目内容未找到（可能来自内置兜底题或题库已更新）";
+    let sourceLabel = "自测练习";
+    if (item.question_source === "exam") {
+      sourceLabel = `考试${item.exam_title ? `：${item.exam_title}` : ""}`;
+    } else if (item.question_source === "unknown") {
+      sourceLabel = "来源未知";
+    }
+    const correctAnswerText = String(item.correct_answer || "").trim();
+    return `<details class="student-detail-event">
+      <summary>
+        <div class="student-detail-event-head"><strong>${escapeHtml(studentDetailNodeName(item.node_id))}</strong><span>${typeLabels[item.question_type] || item.question_type || "练习"} · ${escapeHtml(formatDateTime(item.created_at))}${seconds}</span></div>
+        <span class="mastery-badge ${badge}">${correct}</span>
+      </summary>
+      <div class="student-detail-event-body">
+        <p><b>题目</b>${detailText(contentText, "")}</p>
+        <p><b>学生作答</b>${detailText(answerText, answerFallback)}</p>
+        ${correctAnswerText ? `<p><b>参考答案</b>${detailText(correctAnswerText, "")}</p>` : ""}
+        <p class="student-detail-event-source">${escapeHtml(sourceLabel)}</p>
+      </div>
+    </details>`;
   }).join("");
 }
 

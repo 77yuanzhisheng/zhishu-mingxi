@@ -26,6 +26,7 @@ from backend.management.models import (
     ClassJoinResponse,
     ClassReportResponse,
     ClassStudent,
+    ClassStudentAnswerEvent,
     ClassStudentDetailResponse,
     ClassStudentExamRecord,
     ClassStudentsResponse,
@@ -193,6 +194,71 @@ def get_class_report(requester_id: int, class_id: int, database_path=None):
     )
 
 
+def _enrich_answer_events(events, database_path=None):
+    """给答题事件补上题干与参考答案。
+
+    自测练习的题目来自题库解析（不落库），考试的题目来自 exam_questions。
+    两边都查不到时保持 None —— 前端会显示「题目内容未找到」，不凭空补内容。
+    """
+
+    # 延迟导入：practice.router 会连带加载 OCR 依赖，管理端其他接口不必受它影响。
+    try:
+        from backend.practice.router import build_practice_question_index
+
+        practice_index = build_practice_question_index()
+    except Exception:
+        practice_index = {}
+
+    exam_ids = sorted(
+        {
+            int(event.question_id)
+            for event in events
+            if event.question_type == "exam" and str(event.question_id).isdigit()
+        }
+    )
+    exam_index: dict[int, dict] = {}
+    if exam_ids:
+        placeholders = ", ".join("?" for _ in exam_ids)
+        with connection_scope(database_path) as connection:
+            rows = connection.execute(
+                f"""
+                SELECT q.id AS id,
+                       q.content AS content,
+                       q.answer AS answer,
+                       e.title AS exam_title
+                FROM exam_questions q
+                JOIN exams e ON e.id = q.exam_id
+                WHERE q.id IN ({placeholders})
+                """,
+                exam_ids,
+            ).fetchall()
+            exam_index = {int(row["id"]): dict(row) for row in rows}
+
+    enriched = []
+    for event in events:
+        info = None
+        exam_title = None
+        if event.question_type == "exam":
+            source = "exam"
+            if str(event.question_id).isdigit():
+                info = exam_index.get(int(event.question_id))
+                if info:
+                    exam_title = info["exam_title"]
+        else:
+            source = "practice"
+            info = practice_index.get(event.question_id)
+        enriched.append(
+            ClassStudentAnswerEvent(
+                **event.model_dump(),
+                question_content=info["content"] if info else None,
+                correct_answer=info["answer"] if info else None,
+                question_source=source,
+                exam_title=exam_title,
+            )
+        )
+    return enriched
+
+
 def get_class_student_detail(
     requester_id: int,
     class_id: int,
@@ -243,6 +309,7 @@ def get_class_student_detail(
     events = get_answer_events(
         student_id, limit=limit, database_path=database_path
     )
+    answer_events = _enrich_answer_events(events.events, database_path)
     summary = LearningSummary(
         practiced_nodes=int(report.summary.get("practiced_nodes", 0)),
         mastered_nodes=int(report.summary.get("mastered_nodes", 0)),
@@ -260,7 +327,7 @@ def get_class_student_detail(
             learning_summary=summary,
         ),
         report=report,
-        answer_events=events.events,
+        answer_events=answer_events,
         answer_event_total=events.total,
         exam_results=[
             ClassStudentExamRecord(
