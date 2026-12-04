@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>知数明析｜离散数学智学平台</title>
-  <link rel="stylesheet" href="/style.css?v=52">
+  <link rel="stylesheet" href="/style.css?v=53">
   <!-- 教师端修复专用样式。写在这里（而非 style.css）是为了不引出第三个 ?v= 版本号，
        避免与其它补丁包的缓存击穿改动相互覆盖。 -->
   <style>
@@ -102,6 +102,7 @@
             <button id="courseLogicTab" type="button" role="tab" aria-controls="courseLogic" aria-selected="true">命题逻辑</button>
             <button id="courseSetTab" type="button" role="tab" aria-controls="courseSet" aria-selected="false" tabindex="-1">集合与关系</button>
             <button id="courseGraphTab" type="button" role="tab" aria-controls="courseGraph" aria-selected="false" tabindex="-1">图论</button>
+            <button id="courseAlgebraTab" type="button" role="tab" aria-controls="courseAlgebra" aria-selected="false" tabindex="-1">近世代数</button>
           </div>
           <div id="courseViewport" class="course-viewport">
             <div id="courseLogic" class="course-slide" role="tabpanel" aria-labelledby="courseLogicTab">
@@ -123,6 +124,14 @@
                 <figcaption>路径 <span class="course-math">A → B → D</span></figcaption>
               </figure>
               <button id="openBridgeChallenge" class="course-example" type="button" aria-haspopup="dialog">体验七桥挑战 <span aria-hidden="true">→</span></button>
+            </div>
+            <div id="courseAlgebra" class="course-slide" role="tabpanel" aria-labelledby="courseAlgebraTab" inert>
+              <ol class="course-logic" aria-label="用模 5 运算理解群、环、域">
+                <li><span>+</span><strong>群</strong></li>
+                <li><span>+, ×</span><strong>环</strong></li>
+                <li><span>𝔽₅</span><strong>域</strong></li>
+              </ol>
+              <p class="course-algebra-note">模 5 的剩余类在加法下构成群，加入乘法便得到环。每个非零元素都有乘法逆元，因此这个环也是有限域。</p>
             </div>
           </div>
         </section>

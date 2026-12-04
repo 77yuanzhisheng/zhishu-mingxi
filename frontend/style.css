@@ -159,7 +159,7 @@ button:disabled {
   border-bottom: 1px solid var(--cover-rule);
   font-size: clamp(23px, 2.7vw, 36px);
 }
-.course-topics { display: flex; gap: clamp(12px, 2.8vw, 38px); }
+.course-topics { display: flex; gap: clamp(10px, 2vw, 30px); }
 .course-topics button {
   min-height: 44px;
   padding: 8px 2px;
@@ -233,6 +233,15 @@ button:disabled {
   right: calc(50% + var(--node-size) / 2 + 6px);
   border-block: 4px solid transparent;
   border-left: 6px solid var(--cover-blue);
+}
+
+.course-algebra-note {
+  max-width: 34em;
+  margin: 15px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.65;
+  text-align: center;
 }
 
 .course-map .course-example {
