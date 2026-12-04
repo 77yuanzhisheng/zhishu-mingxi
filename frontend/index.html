@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>离散数学智能学习平台</title>
-  <link rel="stylesheet" href="style.css?v=48">
+  <title>知数明析｜离散数学智学平台</title>
+  <link rel="stylesheet" href="/style.css?v=54">
   <!-- 教师端修复专用样式。写在这里（而非 style.css）是为了不引出第三个 ?v= 版本号，
        避免与其它补丁包的缓存击穿改动相互覆盖。 -->
   <style>
@@ -71,33 +71,117 @@
   </style>
 </head>
 <body>
-  <section id="authGate" class="auth-gate" aria-labelledby="authTitle">
-    <div class="auth-shell">
-      <aside class="auth-intro">
-        <div class="brand-mark">DM</div>
-        <p class="eyebrow">Discrete Mathematics Studio</p>
-        <h1>离散数学智能学习平台</h1>
-        <p>连接知识问答、符号推演、个性化练习与班级学情，让每次学习都有清晰的下一步。</p>
-        <div class="auth-capabilities" aria-label="平台能力">
-          <span>知识图谱导航</span>
-          <span>六维学情分析</span>
-          <span>班级与在线考试</span>
+  <div id="siteHome" class="site-home">
+    <header class="home-header">
+      <div class="home-inner home-header-row">
+        <a class="site-brand" href="/" data-site-tab="home">
+          <strong>离散数学智学平台</strong>
+        </a>
+        <div class="home-header-actions">
+          <button class="ghost-button" type="button" data-auth-mode="register">注册</button>
+          <button class="ghost-button" type="button" data-auth-mode="login">登录</button>
+          <button class="ghost-button" type="button" data-site-tab="dashboard" data-account-only hidden>我的工作台</button>
         </div>
-      </aside>
+      </div>
+    </header>
 
-      <main class="auth-panel">
+    <main class="home-inner">
+      <section class="home-hero" aria-labelledby="homeTitle">
+        <div class="home-intro">
+          <h1 id="homeTitle" tabindex="-1">知数明析</h1>
+          <p class="home-description">想明白，再下结论。</p>
+          <div class="home-hero-actions">
+            <button class="home-primary" type="button" data-site-tab="dashboard">进入学习工作台 <span aria-hidden="true">→</span></button>
+            <a class="home-secondary" href="/knowledge-graph" data-site-tab="graph">知识图谱 <span aria-hidden="true">→</span></a>
+          </div>
+        </div>
+
+        <section class="course-map" aria-labelledby="courseMapTitle">
+          <h2 id="courseMapTitle">课程地图</h2>
+          <div class="course-topics" role="tablist" aria-label="课程主题">
+            <button id="courseLogicTab" type="button" role="tab" aria-controls="courseLogic" aria-selected="true">命题逻辑</button>
+            <button id="courseSetTab" type="button" role="tab" aria-controls="courseSet" aria-selected="false" tabindex="-1">集合与关系</button>
+            <button id="courseGraphTab" type="button" role="tab" aria-controls="courseGraph" aria-selected="false" tabindex="-1">图论</button>
+            <button id="courseAlgebraTab" type="button" role="tab" aria-controls="courseAlgebra" aria-selected="false" tabindex="-1">近世代数</button>
+          </div>
+          <div id="courseViewport" class="course-viewport">
+            <div id="courseLogic" class="course-slide" role="tabpanel" aria-labelledby="courseLogicTab">
+              <ol class="course-logic" aria-label="从联结词到真值表">
+                <li><span>∧</span><strong>联结词</strong></li>
+                <li><span>P ∧ Q</span><strong>复合命题</strong></li>
+                <li><span>0 / 1</span><strong>真值表</strong></li>
+              </ol>
+            </div>
+            <div id="courseSet" class="course-slide" role="tabpanel" aria-labelledby="courseSetTab" inert>
+              <figure>
+                <canvas id="courseVenn" width="1000" height="404" aria-hidden="true"></canvas>
+                <figcaption>交集 <span class="course-math">A ∩ B</span></figcaption>
+              </figure>
+            </div>
+            <div id="courseGraph" class="course-slide" role="tabpanel" aria-labelledby="courseGraphTab" inert>
+              <figure>
+                <canvas id="courseGraphDiagram" width="1000" height="404" aria-hidden="true"></canvas>
+                <figcaption>路径 <span class="course-math">A → B → D</span></figcaption>
+              </figure>
+              <button id="openBridgeChallenge" class="course-example" type="button" aria-haspopup="dialog">体验七桥挑战 <span aria-hidden="true">→</span></button>
+            </div>
+            <div id="courseAlgebra" class="course-slide" role="tabpanel" aria-labelledby="courseAlgebraTab" inert>
+              <ol class="course-logic" aria-label="用模 5 运算理解群、环、域">
+                <li><span>+</span><strong>群</strong></li>
+                <li><span>+, ×</span><strong>环</strong></li>
+                <li><span>𝔽₅</span><strong>域</strong></li>
+              </ol>
+              <p class="course-algebra-note">模 5 的剩余类在加法下构成群，加入乘法便得到环。每个非零元素都有乘法逆元，因此这个环也是有限域。</p>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <nav class="home-features" aria-label="学习与教学入口">
+        <button class="home-feature" type="button" data-site-tab="textbook">交互式教材 <span aria-hidden="true">→</span></button>
+        <button class="home-feature" type="button" data-site-tab="chat">课程问答 <span aria-hidden="true">→</span></button>
+        <button class="home-feature" type="button" data-site-tab="tools">算法工具 <span aria-hidden="true">→</span></button>
+        <button class="home-feature" type="button" data-site-tab="learning">学情分析 <span aria-hidden="true">→</span></button>
+      </nav>
+    </main>
+  </div>
+
+  <dialog id="bridgeChallenge" class="bridge-challenge" aria-labelledby="bridgeTitle">
+    <div class="bridge-heading">
+      <h2 id="bridgeTitle">七桥挑战</h2>
+      <form method="dialog"><button class="ghost-button" type="submit">关闭</button></form>
+    </div>
+    <p class="bridge-question">每座桥恰好走一次，能走完吗？</p>
+    <canvas id="bridgeMap" width="840" height="440" aria-hidden="true"></canvas>
+    <div class="bridge-result" aria-live="polite" aria-atomic="true">
+      <strong id="bridgeVerdict">从地图到图论</strong>
+      <p id="bridgeExplanation">把陆地看作节点，把桥看作连接节点的边。</p>
+    </div>
+    <div class="bridge-controls">
+      <button id="bridgeRemove" type="button">移除中间桥</button>
+      <button id="bridgeReplay" class="ghost-button" type="button">重播</button>
+    </div>
+  </dialog>
+
+  <dialog id="authGate" class="auth-dialog" aria-labelledby="authTitle" aria-describedby="authSubtitle">
+      <div class="auth-panel">
+        <button id="closeAuthButton" class="ghost-button auth-close" type="button" aria-label="关闭账户窗口">×</button>
         <div>
-          <p class="eyebrow">Account Access</p>
           <h2 id="authTitle">登录学习空间</h2>
           <p id="authSubtitle" class="hint">使用你的账户继续上次学习。</p>
         </div>
 
-        <div class="auth-mode-switch" role="tablist" aria-label="账户操作">
-          <button id="showLoginButton" class="auth-mode-button active" type="button" role="tab" aria-selected="true">登录</button>
-          <button id="showRegisterButton" class="auth-mode-button" type="button" role="tab" aria-selected="false">注册</button>
+        <div class="auth-mode-switch" role="group" aria-label="账户操作">
+          <button id="showLoginButton" class="auth-mode-button active" type="button" aria-pressed="true">登录</button>
+          <button id="showRegisterButton" class="auth-mode-button" type="button" aria-pressed="false">注册</button>
         </div>
 
         <form id="loginForm" class="auth-form">
+          <div id="demoLoginOptions" class="demo-login-options" role="group" aria-label="填入演示账号">
+            <button class="ghost-button" type="button" data-demo-role="student">学生演示</button>
+            <button class="ghost-button" type="button" data-demo-role="teacher">教师演示</button>
+          </div>
+          <p id="demoLoginHint" class="hint" hidden></p>
           <label for="loginUsername">用户名</label>
           <input id="loginUsername" name="username" autocomplete="username" required maxlength="100" placeholder="输入用户名">
           <label for="loginPassword">密码</label>
@@ -120,89 +204,56 @@
           <button type="submit">创建账户</button>
         </form>
         <div id="authStatus" class="auth-status" aria-live="polite"></div>
-      </main>
-    </div>
-  </section>
+      </div>
+  </dialog>
 
   <div id="appLayout" class="layout" hidden>
     <aside class="sidebar">
-      <div class="brand">
-        <div class="brand-mark">DM</div>
-        <div>
-          <h1>离散数学智能学习平台</h1>
-          <p>RAG 问答 · 算法工具 · 可视化验证</p>
-        </div>
-      </div>
+      <a class="site-brand workspace-brand" href="/" data-site-tab="home" aria-label="知数·明析首页">
+        <span class="site-mark" aria-hidden="true">∴</span>
+        <span><strong>知数·明析</strong><small>返回首页</small></span>
+      </a>
 
-      <nav class="nav-list" aria-label="功能导航">
-        <button class="nav-item active" data-tab="dashboard">
-          <span>首页</span>
-          <strong id="navTitleDashboard">个人仪表盘</strong>
-        </button>
-        <button class="nav-item" data-tab="chat">
-          <span>问答</span>
-          <strong>知识库 RAG</strong>
-        </button>
-        <button class="nav-item" data-tab="tools">
-          <span>工具</span>
-          <strong>离散数学工具中心</strong>
-        </button>
-        <button class="nav-item" data-tab="graph">
-          <span>图谱</span>
-          <strong>知识图谱</strong>
-        </button>
-        <button class="nav-item" data-tab="practice" data-role-only="student">
-          <span>练习</span>
-          <strong>自测练习</strong>
-        </button>
-        <button class="nav-item" data-tab="learning">
-          <span>分析</span>
-          <strong id="navTitleLearning">学情面板</strong>
-        </button>
-        <button class="nav-item" data-tab="companion" data-role-only="student">
-          <span>陪伴</span>
-          <strong>今日学习</strong>
-        </button>
-        <button class="nav-item" data-tab="classes">
-          <span>协作</span>
-          <strong>班级管理</strong>
-        </button>
-        <button class="nav-item" data-tab="exam">
-          <span>测评</span>
-          <strong>在线考试</strong>
-        </button>
-        <button class="nav-item" data-tab="lessonPrep" data-role-only="teacher">
-          <span>教学</span>
-          <strong>智能备课</strong>
-        </button>
-        <button class="nav-item" id="navTeacherApproval" data-tab="teacherApproval" hidden>
-          <span>管理</span>
-          <strong>教师审批</strong>
-        </button>
-        <button class="nav-item" data-tab="textbook">
-          <span>Web 教材</span>
-          <strong>交互式教材 5.0</strong>
-        </button>
+      <button id="toggleNavigationButton" class="nav-toggle" type="button" aria-expanded="false" aria-controls="workspaceNavigation">功能菜单</button>
+      <nav id="workspaceNavigation" class="nav-list" aria-label="功能导航">
+        <div class="nav-group" role="group" aria-label="工作台">
+          <p>工作台</p>
+          <button class="nav-item" type="button" data-tab="dashboard"><strong id="navTitleDashboard">个人仪表盘</strong></button>
+          <button class="nav-item" type="button" data-tab="learning"><strong id="navTitleLearning">个人学情</strong></button>
+          <button class="nav-item" type="button" data-tab="companion" data-role-only="student" hidden><strong>今日学习</strong></button>
+        </div>
+        <div class="nav-group" role="group" aria-label="课程学习">
+          <p>课程学习</p>
+          <button class="nav-item" type="button" data-tab="graph"><strong>知识图谱</strong></button>
+          <button class="nav-item" type="button" data-tab="textbook"><strong>交互式教材</strong></button>
+          <button class="nav-item" type="button" data-tab="chat"><strong>课程问答</strong></button>
+          <button class="nav-item" type="button" data-tab="tools"><strong>算法工具</strong></button>
+          <button class="nav-item" type="button" data-tab="practice" data-role-only="student" hidden><strong>自测练习</strong></button>
+        </div>
+        <div class="nav-group" role="group" aria-label="班级与教学">
+          <p>班级与教学</p>
+          <button class="nav-item" type="button" data-tab="classes"><strong>班级管理</strong></button>
+          <button class="nav-item" type="button" data-tab="exam"><strong>在线考试</strong></button>
+          <button class="nav-item" type="button" data-tab="lessonPrep" data-role-only="teacher" hidden><strong>智能备课</strong></button>
+          <button class="nav-item" type="button" id="navTeacherApproval" data-tab="teacherApproval" hidden><strong>教师审批</strong></button>
+        </div>
       </nav>
 
-      <div class="system-card">
-        <span class="status-dot" id="statusDot"></span>
-        <div>
-          <p>后端状态</p>
-          <strong id="statusText">检测中</strong>
-        </div>
+      <div class="sidebar-account" data-account-only hidden>
+        <div><strong id="currentUserName">未登录</strong><span id="currentUserRole">--</span></div>
+        <button class="ghost-button" id="logoutButton" type="button">退出</button>
       </div>
     </aside>
 
     <main class="workspace">
       <header class="topbar">
         <div>
-          <h2 id="pageTitle">个人学习仪表盘</h2>
+          <h2 id="pageTitle" tabindex="-1">个人学习仪表盘</h2>
         </div>
         <div class="top-actions">
-          <div class="account-menu">
-            <div><strong id="currentUserName">未登录</strong><span id="currentUserRole">--</span></div>
-            <button class="ghost-button" id="logoutButton" type="button">退出</button>
+          <div class="guest-actions">
+            <button class="ghost-button" type="button" data-auth-mode="register">注册</button>
+            <button class="ghost-button" type="button" data-auth-mode="login">登录</button>
           </div>
           <!-- 待审批/被拒教师的提示条。默认 hidden，由 applyAuthenticatedUser 按角色填。 -->
           <div id="accountNotice" class="inline-status" hidden></div>
@@ -469,11 +520,11 @@
               <button class="ghost-button" id="graphHistoryBackButton" type="button" disabled>← 上一步</button>
               <button class="ghost-button" id="graphHistoryForwardButton" type="button" disabled>下一步 →</button>
               <div class="graph-legend" aria-label="图例">
-                <strong class="graph-legend-title">掌握状态</strong>
-                <span class="mastered">已掌握</span>
-                <span class="learning">理解中</span>
-                <span class="weak">薄弱</span>
-                <span class="unlearned">未学</span>
+                <strong class="graph-legend-title" data-account-only hidden>掌握状态</strong>
+                <span class="mastered" data-account-only hidden>已掌握</span>
+                <span class="learning" data-account-only hidden>理解中</span>
+                <span class="weak" data-account-only hidden>薄弱</span>
+                <span class="unlearned" data-account-only hidden>未学</span>
                 <span class="dependency" hidden>模块依赖</span>
               </div>
             </div>
@@ -494,15 +545,21 @@
               <h4>知识库内容</h4>
               <p id="graphDetailLinks" hidden></p>
             </div>
-            <div class="study-card">
+            <div class="study-card" data-account-only hidden>
               <h4>学情追踪</h4>
-              <p id="graphDetailTasks" hidden></p>
+              <div id="graphDetailTasks" hidden></div>
+            </div>
+            <div id="graphTextbookLink" hidden></div>
+            <div class="study-card" data-guest-only>
+              <h4>学习记录与推荐练习</h4>
+              <p class="hint">登录后可查看知识点掌握情况和个性化练习。</p>
+              <button class="ghost-button" type="button" data-auth-mode="login">登录后查看</button>
             </div>
             <div class="study-card">
               <h4>模块依赖</h4>
               <div id="graphDependencies" class="dependency-list">正在读取依赖关系。</div>
             </div>
-            <div class="study-card">
+            <div class="study-card" data-account-only hidden>
               <div class="detail-card-title"><h4>推荐题目</h4><span id="graphMasteryBadge" class="mastery-badge unlearned">未学</span></div>
               <button id="loadGraphRecommendationsButton" class="recommend-refresh-button" type="button">获取推荐题目</button>
               <div id="graphRecommendedQuestions" class="recommended-question-list" aria-live="polite">选择知识点后获取个性化题目。</div>
@@ -704,11 +761,9 @@
             </div>
             <div class="study-card">
               <h4>学情记录</h4>
-              <p>每次提交答案都会记录 answer 事件，正确与否会影响“已掌握/薄弱”的判断。</p>
             </div>
             <div class="study-card">
               <h4>下一步</h4>
-              <p>答完题后进入“学情面板”，点击刷新学情查看掌握度变化。</p>
             </div>
           </aside>
           <aside id="gradingResultPanel" class="insight-panel grading-result-panel" hidden>
@@ -950,14 +1005,14 @@
           <div class="textbook-hint">
             每个知识点右上角的 🤖 走 <code>/chat</code>（星火 MaaS + Qwen3-32B 文本问答），图片题目和手写答案可由 Qwen3-VL-32B 视觉识别后再进入问答或批阅；训练题库的 ✍️ AI 评阅走 <code>/api/grading</code>（五维评分）。
           </div>
-          <iframe id="textbookFrame" class="textbook-frame" src="/textbook/index.html" title="Web 交互式教材 5.0" allow="fullscreen"></iframe>
+          <iframe id="textbookFrame" class="textbook-frame" data-src="/textbook/index.html" title="Web 交互式教材 5.0" allow="fullscreen"></iframe>
         </div>
       </section>
 
     </main>
   </div>
 
-  <script src="vendor/echarts/echarts.min.js"></script>
+  <script src="/vendor/echarts/echarts.min.js"></script>
   <script>
     window.MathJax = {
       tex: {
@@ -967,17 +1022,19 @@
         processEnvironments: true,
       },
       chtml: {
-        fontURL: "vendor/mathjax/output/chtml/fonts/woff-v2",
+        fontURL: "/vendor/mathjax/output/chtml/fonts/woff-v2",
       },
       options: {
         skipHtmlTags: ["script", "noscript", "style", "textarea", "pre", "code"],
       },
     };
   </script>
-  <script defer src="vendor/mathjax/tex-chtml.js"></script>
-  <script src="grading-utils.js?v=4"></script>
-  <script src="team4-utils.js?v=7"></script>
-  <script src="chat-stream-utils.js?v=1"></script>
-  <script defer src="app.js?v=75"></script>
+  <script defer src="/vendor/mathjax/tex-chtml.js"></script>
+  <script src="/grading-utils.js?v=4"></script>
+  <script src="/team4-utils.js?v=7"></script>
+  <script src="/chat-stream-utils.js?v=1"></script>
+  <script defer src="/app.js?v=80"></script>
+  <script defer src="/course-map.js?v=1"></script>
+  <script defer src="/seven-bridges.js?v=2"></script>
 </body>
 </html>
