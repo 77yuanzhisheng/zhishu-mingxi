@@ -309,6 +309,7 @@ button svg{display:block;flex-shrink:0}
 .sr-item:hover{background:#f2f5ff}
 .sr-item .m{font-size:10px;color:var(--muted)}
 /* AI 弹窗 */
+.textbook-qa-trigger{position:fixed;right:20px;bottom:calc(50px + env(safe-area-inset-bottom, 0px));z-index:24;display:flex;align-items:center;gap:7px;height:42px;padding:0 15px;box-shadow:0 4px 14px rgba(47,74,180,.28)}
 .modal-mask{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;z-index:300}
 .modal-mask.show{display:flex}
 .modal{width:560px;max-width:92vw;max-height:82vh;background:#fff;border-radius:16px;box-shadow:0 20px 50px rgba(15,23,42,.4);display:flex;flex-direction:column;overflow:hidden}
@@ -541,14 +542,14 @@ button svg{display:block;flex-shrink:0}
 </footer>
 
 <div id="sres"></div>
-<div class="modal-mask" id="qaMask">
+<div class="modal-mask" id="qaMask" role="dialog" aria-modal="true" aria-labelledby="qaTitle" aria-describedby="qaCtx">
   <div class="modal">
     <div class="modal-head"><h3 id="qaTitle">AI 答疑</h3><button class="modal-close" onclick="closeQa()" title="关闭"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="modal-ctx" id="qaCtx"></div>
     <div class="modal-body" id="qaBody"></div>
     <div class="modal-foot">
-      <input id="qaInput" placeholder="继续追问（可选）…" onkeydown="if(event.key==='Enter')qaSend()">
-      <button class="btn primary" onclick="qaSend()">发送</button>
+      <input id="qaInput" aria-label="向 AI 提问" placeholder="继续追问（可选）…" onkeydown="if(event.key==='Enter'&&!event.isComposing)qaSend()">
+      <button type="button" class="btn primary" onclick="qaSend()">发送</button>
     </div>
   </div>
 </div>
@@ -1754,6 +1755,7 @@ function renderSection(secId,kpId,ptId){
   });
   h+='</div>';
   h+='</div>';
+  h+='<button type="button" class="qa-btn textbook-qa-trigger" aria-haspopup="dialog" onclick="showCurrentQa()">'+ICO_QA+'<span>AI 答疑</span></button>';
   v.innerHTML=h;
   /* 默认 tab：点节→核心内容；点 K→对应 K tab；点 P→所属 K tab */
   let defTab='core';
@@ -2187,28 +2189,59 @@ function qToggle(btn){
 }
 
 /* ================= AI 答疑 ================= */
-let qaKpId=null;
+let qaContext=null;
+let qaTrigger=null;
+
+function showCurrentQa(){
+  const activeTab=document.querySelector('#secTabs .sec-tab.active');
+  const tab=activeTab?.dataset.tab||'';
+  const m=tab.startsWith('k-')?kpMeta(tab.slice(2)):null;
+  if(m){openQa(m);return;}
+  const ch=chById(curChId),sec=secById(curSecId);
+  if(ch&&sec)openQa({ch,sec});
+}
+
 function showQa(kpId){
-  qaKpId=kpId;const m=kpMeta(kpId);if(!m)return;
-  const kc=(CONTENT[m.sec.id]&&CONTENT[m.sec.id].kps&&CONTENT[m.sec.id].kps[kpId])||{};
-  _sid('qaTitle').innerHTML='<span class="qa-logo">'+ICO_AI+'</span>AI 答疑 · '+m.kp.title;
-  _sid('qaCtx').innerHTML='<b>已自动带入的知识点上下文：</b><br>'
-    +'章：第'+m.ch.no+'章 '+m.ch.title+'（<b>'+m.ch.id+'</b>）　节：'+m.sec.title+'（<b>'+m.sec.id+'</b>）<br>'
-    +'知识点：'+m.kp.title+'（<b>'+kpId+'</b>）　要点：'+m.kp.points.map(p=>p.title).join('、')
+  const m=kpMeta(kpId);
+  if(m)openQa(m,true);
+}
+
+function openQa(m,autoExplain=false){
+  const {ch,sec,kp}=m;
+  const kc=CONTENT[sec.id]?.kps?.[kp?.id]||{};
+  const title=kp?.title||sec.title;
+  qaContext={ch,sec,kpId:kp?.id,title};
+  qaTrigger=document.activeElement;
+  _sid('qaTitle').innerHTML='<span class="qa-logo">'+ICO_AI+'</span>AI 答疑 · '+esc(title);
+  _sid('qaCtx').innerHTML='<b>已自动带入的'+(kp?'知识点':'章节')+'上下文：</b><br>'
+    +'章：第'+ch.no+'章 '+esc(ch.title)+'（<b>'+esc(ch.id)+'</b>）　节：'+esc(sec.title)+'（<b>'+esc(sec.id)+'</b>）'
+    +(kp?'<br>知识点：'+esc(kp.title)+'（<b>'+esc(kp.id)+'</b>）　要点：'+kp.points.map(p=>esc(p.title)).join('、'):'')
     +(kc.analog?'<br>应用领会：'+escTxt(kc.analog):'');
   typeset(_sid('qaCtx'));
   const body=_sid('qaBody');
-  body.innerHTML='<div class="typing">正在为你解答「'+m.kp.title+'」…</div>';
+  body.replaceChildren();
   _sid('qaMask').classList.add('show');
-  _sid('qaInput').value='';
-  /* 接入说明：如需接入真实大模型，请实现 window.KG_QA_HOOK = async ctx=>string */
-  if(typeof window.KG_QA_HOOK==='function'){
-    window.KG_QA_HOOK({kpId,title:m.kp.title,ch:m.ch,sec:m.sec,kp:m.kp,analog:kc.analog,explain:kc.explain})
-      .then(ans=>{body.innerHTML=ans;typeset(body);})
-      .catch(()=>{body.innerHTML=demoAnswer(m,kc);typeset(body);});
-  }else{
-    setTimeout(()=>{body.innerHTML=demoAnswer(m,kc);typeset(body);},500);
-  }
+  const input=_sid('qaInput');
+  input.value='';
+  input.placeholder=autoExplain?'继续追问（可选）…':'输入你想问的问题…';
+  _sid('qaMask').querySelector('.modal-close').focus();
+  if(!autoExplain)return;
+  const answer=document.createElement('div');
+  answer.innerHTML='<div class="typing">正在为你解答「'+esc(title)+'」…</div>';
+  body.appendChild(answer);
+  requestQaAnswer(answer,null,()=>demoAnswer(m,kc));
+}
+
+function requestQaAnswer(target,question,fallback){
+  const ctx=qaContext;
+  const response=typeof window.KG_QA_HOOK==='function'
+    ?window.KG_QA_HOOK({...ctx,question,target})
+    :Promise.resolve().then(fallback);
+  response.catch(fallback).then(html=>{
+    if(ctx!==qaContext||!target.isConnected)return;
+    target.innerHTML=html;
+    typeset(target);
+  });
 }
 function demoAnswer(m,kc){
   return '<p>关于 <b>「'+m.kp.title+'」</b>（实体ID：'+m.kp.id+'）的要点答疑如下：</p>'
@@ -2218,21 +2251,25 @@ function demoAnswer(m,kc){
     +(m.kp.pre&&m.kp.pre.length?'<li>学习前提：需先掌握 '+m.kp.pre.map(p=>{const pm=kpById(p);return pm?(esc(pm.title)+'（'+p+'）'):p;}).join('、')+' 等前置知识点。</li>':'')
     '';
 }
-function closeQa(){_sid('qaMask').classList.remove('show');}
+function closeQa(){
+  _sid('qaMask').classList.remove('show');
+  _sid('qaBody').replaceChildren();
+  qaContext=null;
+  if(qaTrigger?.isConnected)qaTrigger.focus();
+  qaTrigger=null;
+}
 function qaSend(){
-  const input=_sid('qaInput');const q=input.value.trim();const m=qaKpId?kpMeta(qaKpId):null;
+  if(!qaContext)return;
+  const input=_sid('qaInput');const q=input.value.trim();
   if(!q){toast('请输入追问内容');return;}
   const body=_sid('qaBody');
   const u=document.createElement('div');u.style.cssText='margin:8px 0;padding:8px 12px;background:#eef2ff;border-radius:8px';u.textContent='🙋 '+q;
   body.appendChild(u);input.value='';
   const a=document.createElement('div');a.innerHTML='<span class="typing">思考中…</span>';body.appendChild(a);body.scrollTop=body.scrollHeight;
-  if(typeof window.KG_QA_HOOK==='function'&&m){
-    window.KG_QA_HOOK({kpId:qaKpId,title:m.kp.title,question:q}).then(ans=>{a.innerHTML=ans;typeset(a);}).catch(function(){a.innerHTML='<span style="color:#b91c1c">答疑服务暂时不可用，请稍后再试。</span>';typeset(a);});
-  }else{
-    setTimeout(()=>{a.innerHTML='针对你的追问「'+esc(q)+'」：建议结合本节「核心内容」与「可视化思维链」逐步推导；若仍有疑问，可在右侧打开课件原页（'+esc(m?m.sec.title:'')+'）对照定理与例题。';},600);
-  }
+  requestQaAnswer(a,q,()=>'<span style="color:#b91c1c">答疑服务暂时不可用，请稍后再试。</span>');
 }
 _sid('qaMask').addEventListener('click',e=>{if(e.target.id==='qaMask')closeQa();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&qaContext)closeQa();});
 
 /* ================= 三元组导出 ================= */
 function exportTriples(){
@@ -2876,13 +2913,12 @@ if(location.search.indexOf('sst')>-1){
 (function(){
   "use strict";
 
-  var API_BASE = (function(){
-    try {
-      var o = window.location && window.location.origin;
-      if (o && o !== "null" && /^https?:\/\//.test(o)) return o.replace(/\/+$/, "");
-    } catch(e){}
-    return "";
-  })();
+  var page = window.location;
+  var onLoopback = /^https?:$/.test(page.protocol) && /^(localhost|127\.0\.0\.1)$/.test(page.hostname);
+  var localApi = onLoopback ? (new URLSearchParams(page.search).get("api") || "").trim() : "";
+  var API_BASE = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(localApi)
+    ? localApi
+    : page.origin;
 
   var TIMEOUT_MS = 45000;   /* 超时即 abort，绝不让气泡永远停在「思考中…」 */
   var TOKEN_KEY = "dm_auth_token";
@@ -2900,21 +2936,6 @@ if(location.search.indexOf('sst')>-1){
   function escHtml(s){
     return String(s == null ? "" : s)
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  }
-  function byId(id){
-    try { if (typeof _sid === "function") return _sid(id); } catch(e){}
-    try { if (typeof document !== "undefined" && document.getElementById) return document.getElementById(id); } catch(e){}
-    return null;
-  }
-  /* 目标元素 = 页面在 promise 落地时会覆写的那个节点：
-     首次答疑是 #qaBody，追问是 #qaBody 里刚追加的那条气泡 */
-  function pickTarget(ctx){
-    var body = byId("qaBody");
-    if (!body) return null;
-    if (!ctx || !ctx.question) return body;
-    var last = body.lastElementChild;
-    if (!last && body.children && body.children.length) last = body.children[body.children.length - 1];
-    return last || body;
   }
   function getToken(){
     try { return localStorage.getItem(TOKEN_KEY) || ""; } catch(e){ return ""; }
@@ -2938,8 +2959,23 @@ if(location.search.indexOf('sst')>-1){
     e.kgAuth = true;
     return e;
   }
-  function persistSession(kpId, sid){
-    if (kpId && typeof sid === "number" && isFinite(sid) && sid > 0) qaSessions[kpId] = sid;
+  function checkStaticPreview(response){
+    // Python 的静态预览服务器没有 POST 处理器，答疑请求会收到 501。
+    if (onLoopback && API_BASE === page.origin && response.status === 501){
+      var error = new Error("本地静态预览未接入答疑服务");
+      error.kgStaticPreview = true;
+      throw error;
+    }
+  }
+  function staticPreviewHtml(ctx){
+    var notice = '<p><strong>本地静态预览</strong> · 当前页面需要连接项目后端才能提交 AI 提问。</p>';
+    var meta = ctx && !ctx.question && ctx.kpId && kpMeta(ctx.kpId);
+    if (!meta) return notice;
+    var content = CONTENT[meta.sec.id]?.kps?.[ctx.kpId] || {};
+    return notice + '<p><strong>教材内置讲解</strong></p>' + demoAnswer(meta, content);
+  }
+  function persistSession(scopeId, sid){
+    if (scopeId && typeof sid === "number" && isFinite(sid) && sid > 0) qaSessions[scopeId] = sid;
   }
   /* user_id 按 token 缓存，免得每问一句都多打一次 /api/auth/me；查失败不缓存 */
   var qaUser = { token: null, id: 1 };
@@ -2957,11 +2993,12 @@ if(location.search.indexOf('sst')>-1){
   }
   function buildMessage(ctx){
     if (!ctx) return "请讲解这个知识点。";
-    if (ctx.question) return String(ctx.question);
-    var title = ctx.title || (ctx.kp && ctx.kp.title) || ctx.kpId || "该知识点";
-    var msg = "请讲解知识点「" + title + "」的核心定义、关键性质与典型应用。";
-    if (ctx.ch && ctx.ch.title) msg = "（第" + (ctx.ch.no || "") + "章 " + ctx.ch.title + "）" + msg;
-    return msg;
+    var context = [];
+    if (ctx.ch) context.push("第" + ctx.ch.no + "章 " + ctx.ch.title + "（" + ctx.ch.id + "）");
+    if (ctx.sec) context.push(ctx.sec.title + "（" + ctx.sec.id + "）");
+    if (ctx.kpId) context.push("知识点「" + ctx.title + "」（" + ctx.kpId + "）");
+    var question = ctx.question || "请讲解这个知识点的核心定义、关键性质与典型应用。";
+    return context.length ? "教材上下文：" + context.join(" / ") + "\n问题：" + question : question;
   }
 
   /* ---------------- markdown-lite：扁平渲染，不做嵌套 ----------------
@@ -3081,6 +3118,7 @@ if(location.search.indexOf('sst')>-1){
       body: JSON.stringify(payload),
       signal: signal || undefined
     }).then(function(response){
+      checkStaticPreview(response);
       if (response.status === 401 || response.status === 403) throw authError();
       if (response.status === 404) return null;   /* 流式端点不在线上 → 退回非流式 */
       if (!response.ok) return null;
@@ -3104,6 +3142,7 @@ if(location.search.indexOf('sst')>-1){
       signal: (ctrl && ctrl.signal) || undefined
     }).then(function(r){
       stop();
+      checkStaticPreview(r);
       if (r.status === 401 || r.status === 403) throw authError();
       return r.json().catch(function(){ return {}; }).then(function(data){
         if (!r.ok) throw new Error("问答请求失败");
@@ -3117,8 +3156,9 @@ if(location.search.indexOf('sst')>-1){
   /* ---------------- 主流程 ---------------- */
   function run(ctx){
     var seq = ++qaSeq;
-    var target = pickTarget(ctx);
+    var target = ctx && ctx.target;
     var kpId = (ctx && ctx.kpId) ? String(ctx.kpId) : "";
+    var scopeId = kpId || (ctx && ctx.sec && ctx.sec.id);
     var streamed = "";
 
     function isStale(){
@@ -3130,24 +3170,12 @@ if(location.search.indexOf('sst')>-1){
       if (!target || isStale()) return;
       try { target.innerHTML = html; } catch(e){}
     }
-    /* 交给页面的最终 HTML。过期请求一律不渲染。页面自己还有一跳
-       .then(ans=>target.innerHTML=ans)，所以「返回什么」也得讲究：
-         - 目标是追问气泡：给一句终态文案，免得那条气泡永远停在「思考中…」；
-         - 目标是 qaBody（首次答疑）：页面无论写什么都会重建子节点、把后开弹窗正在
-           流式的那条气泡打散（节点一脱开 isConnected 就再也不更新，同样冻在「思考中…」），
-           所以这里干脆悬停不落地 —— 悬停既不 resolve 也不 reject，不违反「永不 reject」。 */
-    var PENDING = new Promise(function(){});
+    function rememberSession(sid){
+      if (!isStale()) persistSession(scopeId, sid);
+    }
     var REPLACED_HTML = '<p style="color:var(--muted);font-size:12px">（已被更新的提问取代）</p>';
     function settle(html){
-      if (isStale()){
-        if (ctx && ctx.question) return REPLACED_HTML;
-        return PENDING;
-      }
-      paint(html);
-      if (target){
-        try { if (typeof typeset === "function") typeset(target); } catch(e){}
-      }
-      return html;
+      return isStale() ? REPLACED_HTML : html;
     }
     function partialHtml(){ return streamed ? mdLite(streamed) + CUT_HTML : ""; }
     function terminalHtml(err){
@@ -3157,18 +3185,22 @@ if(location.search.indexOf('sst')>-1){
     function fallbackRoute(payload, token){
       return requestFallback(payload, token).then(function(res){
         streamed = res.answer;
-        persistSession(kpId, res.sessionId);
+        rememberSession(res.sessionId);
         return settle(mdLite(streamed));
       });
     }
 
+    var message = buildMessage(ctx);
+    if (Array.from(message).length > 4000){
+      return Promise.resolve(settle('<p style="color:#b91c1c">问题太长，请缩短后再试。</p>'));
+    }
     return Promise.resolve().then(function(){
       var token = getToken();
       return getUserId(token).then(function(uid){
         var payload = {
-          message: buildMessage(ctx),
+          message: message,
           user_id: uid,
-          session_id: qaSessions[kpId] || null,
+          session_id: qaSessions[scopeId] || null,
           node_id: kpId ? kpId.slice(0, 100) : null
         };
         var ctrl = newAbort();
@@ -3178,9 +3210,7 @@ if(location.search.indexOf('sst')>-1){
           /* 流式期间只做纯文本渲染，不反复 typeset（MathJax 排一半的公式会闪） */
           paint(escHtml(t).replace(/\n/g, "<br>"));
         };
-        var onMeta = function(sid){ persistSession(kpId, sid); };
-
-        return requestStream(payload, token, ctrl && ctrl.signal, onText, onMeta)
+        return requestStream(payload, token, ctrl && ctrl.signal, onText, rememberSession)
           .then(function(done){ stop(); return done; }, function(err){ stop(); throw err; })
           .then(function(done){
             if (done && done.answer){
@@ -3189,6 +3219,7 @@ if(location.search.indexOf('sst')>-1){
             }
             return fallbackRoute(payload, token);   /* 一个字都没吐出来 → 退回非流式 */
           }, function(err){
+            if (err && err.kgStaticPreview) throw err;
             if (err && err.kgAuth) return settle(LOGIN_HTML);
             if (err && err.kgTerminal) return terminalHtml(err);
             if (streamed) return terminalHtml(err);  /* 已吐过半截：不再发第二次请求 */
@@ -3196,6 +3227,7 @@ if(location.search.indexOf('sst')>-1){
           });
       });
     }).catch(function(err){
+      if (err && err.kgStaticPreview) return settle(staticPreviewHtml(ctx));
       if (err && err.kgAuth) return settle(LOGIN_HTML);
       if (streamed) return terminalHtml(err);
       return settle(FAIL_HTML);

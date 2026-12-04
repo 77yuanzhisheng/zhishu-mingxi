@@ -1530,7 +1530,39 @@ async def delete_teacher_node(node_id: str):
     return {"ok": True, "deleted": node_id}
 
 
-# ==================== 平台节点 → 教材章节反向映射端点 ====================
+# ==================== 教材与平台图谱映射 ====================
+
+@router.get("/textbook-learning-mapping", summary="查看教材小节的知识点、题库覆盖及能力模块映射")
+async def get_textbook_learning_mapping(
+    section_id: str = Query(..., min_length=2, max_length=20, pattern=r"^S\d+$"),
+):
+    from backend.kb.textbook_learning import build_section_learning_mapping
+
+    kg = await _read_teacher_kg()
+    try:
+        with (_WEB_RESOURCE_DIR / "textbook_learning_index.json").open(encoding="utf-8") as f:
+            textbook = json.load(f)
+        with (_WEB_RESOURCE_DIR / "mapping_v1.json").open(encoding="utf-8") as f:
+            textbook_mapping = json.load(f)["mapping"]
+    except (OSError, ValueError, KeyError) as exc:
+        logger.error("教材与平台节点映射未就绪: %s", exc)
+        raise HTTPException(status_code=503, detail="教材节点映射未就绪") from exc
+
+    legacy_points = {
+        kp["id"]: (section["id"], kp["title"])
+        for chapter in kg["chapters"]
+        for section in chapter.get("sections", [])
+        for kp in section.get("kps", [])
+    }
+    for chapter in textbook["chapters"]:
+        for section in chapter["sections"]:
+            if section["id"] == section_id:
+                mapping = build_section_learning_mapping(
+                    chapter, section, legacy_points, textbook_mapping, KG_DATA["modules"]
+                )
+                return {"textbook_source_sha256": textbook["source_sha256"], **mapping}
+    raise HTTPException(status_code=404, detail="未找到教材小节")
+
 
 @router.get("/node-textbook-mapping", summary="根据平台 node_id 查询对应教材章节")
 async def get_node_textbook_mapping(node_id: str = Query(..., description="平台知识点 node_id")):
