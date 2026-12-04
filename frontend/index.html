@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>离散数学智能学习平台</title>
-  <link rel="stylesheet" href="style.css?v=48">
+  <link rel="stylesheet" href="style.css?v=50">
   <!-- 教师端修复专用样式。写在这里（而非 style.css）是为了不引出第三个 ?v= 版本号，
        避免与其它补丁包的缓存击穿改动相互覆盖。 -->
   <style>
@@ -588,6 +588,9 @@
               <h3>班级学情分析</h3>
               <p id="teacherLearningSummary" class="hint">正在读取班级学情…</p>
             </div>
+            <div class="button-row">
+              <button id="goTeacherClassesFromLearning" class="ghost-button" type="button">← 返回班级管理</button>
+            </div>
           </div>
 
           <div class="learning-grid">
@@ -595,6 +598,7 @@
               <div class="section-title">
                 <div><p class="eyebrow">Students</p><h3>学生学情明细</h3></div>
               </div>
+              <p class="hint">点击任意学生，可查看个人学情、薄弱知识点与最近做题记录。</p>
               <div id="teacherStudentDetailList" class="student-report-list empty-state">正在读取学生学情…</div>
             </section>
             <aside class="insight-panel">
@@ -824,7 +828,10 @@
 
         <div id="teacherClassView" class="class-layout" hidden>
           <section class="work-panel">
-            <div class="section-title"><div><p class="eyebrow">Teacher Classroom</p><h3>班级与学生</h3></div></div>
+            <div class="section-title">
+              <div><p class="eyebrow">Teacher Classroom</p><h3>班级与学生</h3></div>
+              <button id="goTeacherLearningFromClasses" class="ghost-button" type="button">班级学情分析 →</button>
+            </div>
             <form id="createClassForm" class="inline-form">
               <label for="classNameInput">班级名称</label>
               <input id="classNameInput" placeholder="例如 离散数学 2026 春">
@@ -957,6 +964,59 @@
     </main>
   </div>
 
+  <!-- 教师端：点学生后弹出的个人学情抽屉（班级管理 / 班级学情两个入口共用） -->
+  <div id="studentDetailOverlay" class="student-detail-overlay" hidden>
+    <aside class="student-detail-drawer" role="dialog" aria-modal="true" aria-labelledby="studentDetailTitle">
+      <header class="student-detail-head">
+        <div>
+          <p class="eyebrow">Student Learning</p>
+          <h3 id="studentDetailTitle">学生学情</h3>
+          <p id="studentDetailMeta" class="hint">—</p>
+        </div>
+        <button id="studentDetailClose" class="ghost-button" type="button" aria-label="关闭学生学情">关闭</button>
+      </header>
+
+      <div id="studentDetailStatus" class="inline-status">正在读取学生学情…</div>
+
+      <div id="studentDetailBody" class="student-detail-body" hidden>
+        <div class="student-detail-metrics">
+          <article><span>答题次数</span><strong id="studentDetailAnswers">--</strong></article>
+          <article><span>正确率</span><strong id="studentDetailAccuracy">--</strong></article>
+          <article><span>已练知识点</span><strong id="studentDetailPracticed">--</strong></article>
+          <article><span>薄弱知识点</span><strong id="studentDetailWeakCount">--</strong></article>
+        </div>
+
+        <section class="student-detail-section">
+          <h4>模块掌握度</h4>
+          <div id="studentDetailRadar" class="student-detail-radar"></div>
+        </section>
+
+        <section class="student-detail-section">
+          <h4>知识点掌握</h4>
+          <div id="studentDetailNodes" class="student-detail-list empty-state">暂无数据。</div>
+        </section>
+
+        <section class="student-detail-section">
+          <div class="student-detail-section-head">
+            <h4>最近做题</h4>
+            <span id="studentDetailEventTotal" class="muted-line"></span>
+          </div>
+          <div id="studentDetailEvents" class="student-detail-list empty-state">暂无做题记录。</div>
+        </section>
+
+        <section class="student-detail-section">
+          <h4>考试记录</h4>
+          <div id="studentDetailExams" class="student-detail-list empty-state">暂无考试记录。</div>
+        </section>
+      </div>
+
+      <footer class="student-detail-foot">
+        <button id="studentDetailGoLearning" class="ghost-button" type="button">查看班级学情</button>
+        <button id="studentDetailCloseBottom" type="button">关闭</button>
+      </footer>
+    </aside>
+  </div>
+
   <script src="vendor/echarts/echarts.min.js"></script>
   <script>
     window.MathJax = {
@@ -978,6 +1038,6 @@
   <script src="grading-utils.js?v=4"></script>
   <script src="team4-utils.js?v=7"></script>
   <script src="chat-stream-utils.js?v=1"></script>
-  <script defer src="app.js?v=75"></script>
+  <script defer src="app.js?v=77"></script>
 </body>
 </html>

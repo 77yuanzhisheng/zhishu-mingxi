@@ -8,15 +8,25 @@ from fastapi.testclient import TestClient
 
 from backend.auth.service import register_user
 from backend.learning.database import connection_scope, init_database
-from backend.learning.service import create_user, get_learning_report, update_mastery
+from backend.learning.service import (
+    create_answer_event,
+    create_user,
+    get_learning_report,
+    update_mastery,
+)
 from backend.management.class_service import (
     create_class,
     get_class_report,
+    get_class_student_detail,
     get_class_students,
     join_class,
 )
 from backend.management.exam_service import generate_exam, get_exam_results, submit_exam
-from backend.management.exceptions import ConflictError, PermissionDeniedError
+from backend.management.exceptions import (
+    ConflictError,
+    PermissionDeniedError,
+    ResourceNotFoundError,
+)
 from backend.management.models import SubmittedAnswer
 from backend.management.share_service import (
     create_share_request,
@@ -69,12 +79,83 @@ def test_class_create_join_students_report_and_permissions(setup_users):
         get_class_report(other_teacher_id, class_info.class_id, database_path)
 
 
+def test_class_student_detail_report_events_and_permissions(setup_users):
+    """点开单个学生：报告 / 做题记录 / 考试记录齐全，且不能跨班读取。"""
+
+    database_path, teacher_id, other_teacher_id, student_id, peer_id, admin_id = setup_users
+    class_info = create_class(teacher_id, "个人学情班", database_path)
+    join_class(student_id, class_info.invite_code, database_path)
+
+    create_answer_event(
+        user_id=student_id,
+        question_id="q_bank_命题逻辑_Q1",
+        question_type="single",
+        module="命题逻辑",
+        node_id="pl_02_02",
+        is_correct=True,
+        duration_ms=12000,
+        answer_text="你好吗？",
+        database_path=database_path,
+    )
+    create_answer_event(
+        user_id=student_id,
+        question_id="q-rel-1",
+        question_type="single",
+        module="关系",
+        node_id="rel_01_01",
+        is_correct=False,
+        duration_ms=18000,
+        answer_text="B",
+        database_path=database_path,
+    )
+
+    detail = get_class_student_detail(
+        teacher_id, class_info.class_id, student_id, database_path=database_path
+    )
+    assert detail.student.user_id == student_id
+    assert detail.student.name == "学生甲"
+    assert detail.class_name == "个人学情班"
+    assert detail.answer_event_total == 2
+    assert len(detail.answer_events) == 2
+    assert detail.answer_events[0].question_id == "q-rel-1"  # 倒序：最近一条在前
+    assert detail.report.summary["total_answers"] == 2
+    assert detail.report.summary["overall_accuracy"] == 0.5
+    assert len(detail.report.node_mastery) == 2
+    assert detail.exam_results == []
+
+    # 题库里的题：能反查到题干与参考答案；查不到的历史题保持 None，不伪造。
+    bank_event = next(
+        item for item in detail.answer_events if item.question_id == "q_bank_命题逻辑_Q1"
+    )
+    assert bank_event.question_content == "下列哪个不是命题？"
+    assert bank_event.correct_answer == "你好吗？"
+    assert bank_event.question_source == "practice"
+    unknown_event = next(
+        item for item in detail.answer_events if item.question_id == "q-rel-1"
+    )
+    assert unknown_event.question_content is None
+    assert unknown_event.question_source == "practice"
+
+    # admin 可以看；其他老师不可以；不在本班的学生按「找不到」处理，不泄露存在性。
+    assert get_class_student_detail(
+        admin_id, class_info.class_id, student_id, database_path=database_path
+    ).student.user_id == student_id
+    with pytest.raises(PermissionDeniedError):
+        get_class_student_detail(
+            other_teacher_id, class_info.class_id, student_id, database_path=database_path
+        )
+    with pytest.raises(ResourceNotFoundError):
+        get_class_student_detail(
+            teacher_id, class_info.class_id, peer_id, database_path=database_path
+        )
+
+
 def test_exam_generation_grading_mastery_and_results(setup_users, monkeypatch):
     database_path, teacher_id, _, student_id, _, _ = setup_users
     class_info = create_class(teacher_id, "考试班", database_path)
     join_class(student_id, class_info.invite_code, database_path)
 
-    def fixed_questions(node_ids, count):
+    def fixed_questions(node_ids, count, question_types=None):
         return [
             {
                 "node_id": "pl_03_01",
@@ -246,12 +327,37 @@ def test_management_http_routes_and_permission_status(tmp_path, monkeypatch):
     )
     assert allowed.status_code == 200
 
+    detail = client.get(
+        f"/api/class/{class_info['class_id']}/students/{student_id}/report",
+        params={"requester_id": teacher_id},
+        headers=teacher_headers,
+    )
+    assert detail.status_code == 200
+    detail_payload = detail.json()
+    assert detail_payload["class_id"] == class_info["class_id"]
+    assert detail_payload["student"]["user_id"] == student_id
+    assert detail_payload["answer_events"] == []
+    assert detail_payload["exam_results"] == []
+    stranger_detail = client.get(
+        f"/api/class/{class_info['class_id']}/students/{student_id}/report",
+        params={"requester_id": stranger_id},
+        headers=stranger_headers,
+    )
+    assert stranger_detail.status_code == 403
+    not_in_class = client.get(
+        f"/api/class/{class_info['class_id']}/students/{stranger_id}/report",
+        params={"requester_id": teacher_id},
+        headers=teacher_headers,
+    )
+    assert not_in_class.status_code == 404
+
     paths = app.openapi()["paths"]
     assert {
         "/api/user/ensure",
         "/api/class/create",
         "/api/class/join",
         "/api/class/{class_id}/students",
+        "/api/class/{class_id}/students/{student_id}/report",
         "/api/class/{class_id}/report",
         "/api/exam/generate",
         "/api/exam/submit",

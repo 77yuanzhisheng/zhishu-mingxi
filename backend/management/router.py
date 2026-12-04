@@ -19,6 +19,7 @@ from backend.learning.database import connection_scope, init_database
 from backend.management.class_service import (
     create_class,
     get_class_report,
+    get_class_student_detail,
     get_class_students,
     join_class,
 )
@@ -40,6 +41,7 @@ from backend.management.models import (
     ClassJoinRequest,
     ClassJoinResponse,
     ClassReportResponse,
+    ClassStudentDetailResponse,
     ClassStudentsResponse,
     ExamGenerateRequest,
     ExamGenerateResponse,
@@ -166,6 +168,30 @@ def class_report_endpoint(
     actor = resolve_actor(user, requester_id, what="requester_id")
     try:
         return get_class_report(actor, class_id)
+    except ManagementError as exc:
+        _raise_http(exc)
+
+
+@router.get(
+    "/api/class/{class_id}/students/{student_id}/report",
+    response_model=ClassStudentDetailResponse,
+)
+def class_student_detail_endpoint(
+    class_id: int,
+    student_id: int,
+    requester_id: int | None = Query(None, gt=0, description="已废弃：以 token 身份为准"),
+    user: AuthUser = Depends(require_teacher),
+):
+    """教师点开单个学生：个人学情 + 最近做题 + 考试记录。
+
+    路径特意放在 ``/api/class/{class_id}/students`` 之下、再加 ``/report``，
+    与花名册接口同一资源层级；不会和单段 ``/api/class/{class_id}/report``
+    （全班汇总）抢路由。
+    """
+
+    actor = resolve_actor(user, requester_id, what="requester_id")
+    try:
+        return get_class_student_detail(actor, class_id, student_id)
     except ManagementError as exc:
         _raise_http(exc)
 

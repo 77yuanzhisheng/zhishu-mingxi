@@ -331,7 +331,7 @@ def test_exam_submit_records_events_once_and_mastery_once(tmp_path, monkeypatch)
     join_class(student_id, class_info.invite_code, database_path)
     monkeypatch.setattr(
         "backend.management.exam_service.recommend_exam_questions",
-        lambda node_ids, count: [
+        lambda node_ids, count, question_types=None: [
             {
                 "node_id": "pl_03_01",
                 "type": "选择题",
