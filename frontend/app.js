@@ -812,6 +812,29 @@ const DEMO_ACCOUNTS = {
   1003: { username: "demo1003", password: "ZhishuDemo-2026" },
 };
 
+const demoLoginForm = document.getElementById("loginForm");
+const demoLoginOptions = document.getElementById("demoLoginOptions");
+const demoLoginHint = document.getElementById("demoLoginHint");
+const demoLoginButtons = [...demoLoginOptions.querySelectorAll("[data-demo-role]")];
+const demoAccountByRole = { student: DEMO_ACCOUNTS[1], teacher: DEMO_ACCOUNTS[2] };
+
+demoLoginButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    fillDemoLogin(button.dataset.demoRole);
+    demoLoginForm.querySelector('button[type="submit"]').focus();
+  });
+});
+demoLoginForm.addEventListener("input", () => { demoLoginHint.hidden = true; });
+
+function fillDemoLogin(role) {
+  const { username, password } = demoAccountByRole[role];
+  demoLoginForm.elements.username.value = username;
+  demoLoginForm.elements.password.value = password;
+  demoLoginHint.textContent = `已填入${formatRole(role)}演示账号，可直接登录，也可改用自己的账号。`;
+  demoLoginHint.hidden = false;
+  setAuthStatus("");
+}
+
 async function loginDemoAccount(demoUserId) {
   const account = DEMO_ACCOUNTS[demoUserId];
   if (!account) throw new Error("这个 ID 没有配置演示账号（可用 1 / 2 / 1003）");
@@ -902,19 +925,19 @@ async function restoreAuthSession() {
 
 function showAuthGate({ tab = null, mode = "login", message = "" } = {}) {
   pendingAuthTab = tab;
-  const loginForm = document.getElementById("loginForm");
-  loginForm.reset();
-  const fillDemo = mode === "login" && !message && tab
-    && !PUBLIC_TABS.has(tab) && !ROLE_BLOCKED_TABS.student.has(tab) && tab !== "teacherApproval";
-  if (fillDemo) {
-    loginForm.elements.username.value = DEMO_ACCOUNTS[1].username;
-    loginForm.elements.password.value = DEMO_ACCOUNTS[1].password;
-  }
-  document.getElementById("demoLoginHint").hidden = !fillDemo;
+  demoLoginForm.reset();
+  demoLoginHint.hidden = true;
+  demoLoginButtons.forEach((button) => {
+    button.hidden = tab === "teacherApproval" || ROLE_BLOCKED_TABS[button.dataset.demoRole].has(tab);
+  });
+  const availableDemo = demoLoginButtons.find((button) => !button.hidden);
+  demoLoginOptions.hidden = !availableDemo;
+  const prefillDemo = mode === "login" && !message && tab && !PUBLIC_TABS.has(tab) && availableDemo;
+  if (prefillDemo) fillDemoLogin(availableDemo.dataset.demoRole);
   setAuthMode(mode);
   if (message) setAuthStatus(message, "error");
   if (!authGate.open) authGate.showModal();
-  const focusTarget = fillDemo ? loginForm.querySelector('button[type="submit"]')
+  const focusTarget = prefillDemo ? demoLoginForm.querySelector('button[type="submit"]')
     : authGate.querySelector("form:not([hidden]) input");
   focusTarget.focus();
 }
