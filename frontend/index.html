@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>知数明析｜离散数学智学平台</title>
-  <link rel="stylesheet" href="/style.css?v=55">
+  <link rel="stylesheet" href="/style.css?v=56">
   <link rel="stylesheet" href="/xiaoxi-companion.css?v=2">
   <!-- 教师端修复专用样式。写在这里（而非 style.css）是为了不引出第三个 ?v= 版本号，
        避免与其它补丁包的缓存击穿改动相互覆盖。 -->
@@ -106,12 +106,23 @@
             <button id="courseAlgebraTab" type="button" role="tab" aria-controls="courseAlgebra" aria-selected="false" tabindex="-1">近世代数</button>
           </div>
           <div id="courseViewport" class="course-viewport">
-            <div id="courseLogic" class="course-slide" role="tabpanel" aria-labelledby="courseLogicTab">
-              <ol class="course-logic" aria-label="从联结词到真值表">
-                <li><span>∧</span><strong>联结词</strong></li>
-                <li><span>P ∧ Q</span><strong>复合命题</strong></li>
-                <li><span>0 / 1</span><strong>真值表</strong></li>
-              </ol>
+            <div id="courseLogic" class="course-slide course-logic-slide" role="tabpanel" aria-labelledby="courseLogicTab">
+              <section aria-labelledby="coursePropositionalTitle">
+                <h3 id="coursePropositionalTitle">命题逻辑</h3>
+                <ol class="course-logic" aria-label="从联结词到真值表">
+                  <li><span>∧</span><strong>联结词</strong></li>
+                  <li><span>P ∧ Q</span><strong>复合命题</strong></li>
+                  <li><span>0 / 1</span><strong>真值表</strong></li>
+                </ol>
+              </section>
+              <section aria-labelledby="coursePredicateTitle">
+                <h3 id="coursePredicateTitle">谓词逻辑</h3>
+                <ol class="course-logic" aria-label="用全称量词构造全称命题">
+                  <li><span>P(x)</span><strong>谓词</strong></li>
+                  <li><span>∀x</span><strong>全称量词</strong></li>
+                  <li><span>∀x P(x)</span><strong>全称命题</strong></li>
+                </ol>
+              </section>
             </div>
             <div id="courseSet" class="course-slide" role="tabpanel" aria-labelledby="courseSetTab" inert>
               <figure>

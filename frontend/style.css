@@ -235,6 +235,27 @@ button:disabled {
   border-left: 6px solid var(--cover-blue);
 }
 
+.course-logic-slide {
+  gap: 14px;
+  padding-block: 18px;
+}
+.course-logic-slide section { width: 100%; }
+.course-logic-slide section + section {
+  border-top: 1px solid var(--cover-rule);
+  padding-top: 12px;
+}
+.course-logic-slide h3 {
+  margin: 0 0 8px;
+  font-size: clamp(15px, 1.6vw, 20px);
+}
+.course-logic-slide .course-logic { --node-size: clamp(55px, 5.25vw, 74px); }
+.course-logic-slide .course-logic li { gap: 5px; }
+.course-logic-slide .course-logic li span {
+  font-size: clamp(14px, 1.25vw, 18px);
+  white-space: nowrap;
+}
+.course-logic-slide .course-logic li strong { font-size: clamp(12px, 1.3vw, 16px); }
+
 .course-algebra-note {
   max-width: 34em;
   margin: 15px 0 0;
