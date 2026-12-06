@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>知数明析｜离散数学智学平台</title>
-  <link rel="stylesheet" href="/style.css?v=54">
+  <link rel="stylesheet" href="/style.css?v=55">
   <link rel="stylesheet" href="/xiaoxi-companion.css?v=1">
   <!-- 教师端修复专用样式。写在这里（而非 style.css）是为了不引出第三个 ?v= 版本号，
        避免与其它补丁包的缓存击穿改动相互覆盖。 -->
@@ -139,10 +139,26 @@
       </section>
 
       <nav class="home-features" aria-label="学习与教学入口">
-        <button class="home-feature" type="button" data-site-tab="textbook">交互式教材 <span aria-hidden="true">→</span></button>
-        <button class="home-feature" type="button" data-site-tab="chat">课程问答 <span aria-hidden="true">→</span></button>
-        <button class="home-feature" type="button" data-site-tab="tools">算法工具 <span aria-hidden="true">→</span></button>
-        <button class="home-feature" type="button" data-site-tab="learning">学情分析 <span aria-hidden="true">→</span></button>
+        <button class="home-feature" type="button" data-site-tab="textbook" aria-labelledby="homeTextbookLabel" aria-describedby="homeTextbookDescription">
+          <span id="homeTextbookLabel">交互式教材</span>
+          <span class="home-feature-arrow" aria-hidden="true">→</span>
+          <span id="homeTextbookDescription" class="home-feature-description">按章节学习，用交互示例理解定义与定理。</span>
+        </button>
+        <button class="home-feature" type="button" data-site-tab="chat" aria-labelledby="homeChatLabel" aria-describedby="homeChatDescription">
+          <span id="homeChatLabel">课程问答</span>
+          <span class="home-feature-arrow" aria-hidden="true">→</span>
+          <span id="homeChatDescription" class="home-feature-description">围绕课程知识提问，逐步查看推导与依据。</span>
+        </button>
+        <button class="home-feature" type="button" data-site-tab="tools" aria-labelledby="homeToolsLabel" aria-describedby="homeToolsDescription">
+          <span id="homeToolsLabel">算法工具</span>
+          <span class="home-feature-arrow" aria-hidden="true">→</span>
+          <span id="homeToolsDescription" class="home-feature-description">输入例子，生成真值表、求关系闭包或最短路径。</span>
+        </button>
+        <button class="home-feature" type="button" data-site-tab="learning" aria-labelledby="homeLearningLabel" aria-describedby="homeLearningDescription">
+          <span id="homeLearningLabel">学情分析</span>
+          <span class="home-feature-arrow" aria-hidden="true">→</span>
+          <span id="homeLearningDescription" class="home-feature-description">学生查看掌握进度，教师定位班级薄弱点。</span>
+        </button>
       </nav>
     </main>
   </div>
