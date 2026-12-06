@@ -17,6 +17,15 @@
 #xiaoxiCompanion button:disabled { opacity: .6; cursor: wait; }
 #xiaoxiCompanion :focus-visible { outline: 2px solid #3186d1; outline-offset: 3px; }
 
+#xiaoxiCompanion .xiaoxi-launch,
+.xiaoxi-drag-handle {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+#xiaoxiCompanion .xiaoxi-dragging { cursor: grabbing; }
+
 .xiaoxi-launch {
   position: relative;
   display: grid;
@@ -124,7 +133,7 @@
   display: flex;
   flex-direction: column;
   width: min(400px, calc(100vw - 74px - 2 * var(--xiaoxi-inset)));
-  max-height: min(680px, calc(100dvh - 2 * var(--xiaoxi-inset) - env(safe-area-inset-bottom)));
+  max-height: min(680px, calc(var(--xiaoxi-viewport-height, 100dvh) - 2 * var(--xiaoxi-inset) - env(safe-area-inset-bottom)));
   overflow: hidden;
   border: 1px solid var(--xiaoxi-line);
   border-radius: 23px;
@@ -141,6 +150,13 @@
   padding: 15px;
   background: #10263d;
   color: white;
+}
+
+.xiaoxi-drag-handle {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 12px;
 }
 
 .xiaoxi-avatar {
@@ -256,7 +272,7 @@
     right: 0;
     bottom: 72px;
     width: min(400px, calc(100vw - 2 * var(--xiaoxi-inset)));
-    max-height: calc(100dvh - 72px - 2 * var(--xiaoxi-inset) - env(safe-area-inset-bottom));
+    max-height: calc(var(--xiaoxi-viewport-height, 100dvh) - 72px - 2 * var(--xiaoxi-inset) - env(safe-area-inset-bottom));
   }
   .xiaoxi-form textarea { font-size: 16px; }
 }
