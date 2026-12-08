@@ -641,6 +641,9 @@ document.querySelectorAll("[data-site-tab]").forEach((item) => {
     event.preventDefault();
     await initialSession;
     const tab = item.dataset.siteTab;
+    if (tab === "textbook" && item.dataset.textbookSection) {
+      pendingTextbookTarget = { sectionId: item.dataset.textbookSection };
+    }
     if (switchTab(tab)) document.getElementById(tab === "home" ? "homeTitle" : "pageTitle").focus();
   });
 });
@@ -4613,28 +4616,31 @@ function renderDashboard(report = learningState.report) {
 
   document.getElementById("todayMinutes").textContent = `${todayMinutes} 分钟`;
   document.getElementById("weeklyQuestions").textContent = weeklyAnswers;
-  document.getElementById("dashboardCurrentNode").textContent = learningState.currentNodeName || "尚未选择知识点";
 
   const mastered = report?.mastered?.length || 0;
   const weak = report?.weak?.length || 0;
   const unlearned = report?.unlearned?.length || 0;
   const total = mastered + weak + unlearned;
   const progress = total ? Math.round((mastered / total) * 100) : 0;
-  document.getElementById("dashboardProgress").textContent = `${progress}%`;
-  document.getElementById("dashboardProgressText").textContent = total ? `${mastered}/${total} 个知识点已掌握` : "等待学情数据";
-  document.getElementById("dashboardWeakCount").textContent = weak;
-  document.getElementById("dashboardSummary").textContent = report?.local
-    ? "学情接口待接入，当前概览来自本地练习记录。"
-    : "学习数据已同步，建议从薄弱知识点和推荐路径继续。";
+  document.getElementById("dashboardProgress").textContent = total ? `${progress}%` : "—";
+  document.getElementById("dashboardProgressText").textContent = total ? `${mastered}/${total} 个知识点已掌握` : "暂无学情记录";
+  document.getElementById("dashboardWeakCount").textContent = total ? weak : "—";
+  document.getElementById("dashboardSummary").hidden = !report?.local;
 
   const path = report?.recommended_path || [];
   const first = path[0];
   const nextNodeId = typeof first === "string" ? first : first?.node_id;
   const nextName = typeof first === "string" ? findNodeName(first) : first?.node_name || first?.name;
-  document.getElementById("dashboardNextStep").innerHTML = nextNodeId
-    ? `<span>推荐知识点</span><strong>${escapeHtml(nextName || nextNodeId)}</strong><small>${escapeHtml(nextNodeId)}</small>`
-    : `<span>继续上次学习</span><strong>${escapeHtml(learningState.currentNodeName)}</strong><small>${escapeHtml(learningState.currentNodeId)}</small>`;
-  renderActivityChart(recentEvents);
+  const nextStep = document.getElementById("dashboardNextStep");
+  const nextTopic = nextNodeId ? nextName || findNodeName(nextNodeId) : learningState.currentNodeName;
+  nextStep.textContent = nextTopic
+    ? `${nextNodeId ? "推荐知识点" : "当前知识点"} · ${nextTopic}`
+    : "从一道题开始，逐步梳理解题思路。";
+
+  const hasActivity = recentEvents.length > 0;
+  document.getElementById("activityChart").hidden = !hasActivity;
+  document.getElementById("dashboardActivityEmpty").hidden = hasActivity;
+  if (hasActivity) renderActivityChart(recentEvents);
 
   // 教材融合：薄弱点优先，其次推荐理解中节点对应的教材章节
   const textbookSelection = window.Team4Utils?.selectTextbookRecommendationNodes({
@@ -4763,7 +4769,7 @@ function renderActivityChart(events) {
   const values = days.map((day) => events.filter((event) => formatDateKey(new Date(event.timestamp)) === day.key).length);
   dashboardState.chart.setOption({
     tooltip: { trigger: "axis", formatter: (items) => `${items[0].axisValue}<br>学习事件 ${items[0].value} 次` },
-    grid: { top: 24, right: 20, bottom: 34, left: 42 },
+    grid: { top: 12, right: 14, bottom: 26, left: 32 },
     xAxis: { type: "category", data: days.map((day) => day.label), boundaryGap: false },
     yAxis: { type: "value", minInterval: 1 },
     series: [{ type: "line", data: values, smooth: true, symbolSize: 8, lineStyle: { color: "#1f5f8b", width: 3 }, itemStyle: { color: "#2f8f83" }, areaStyle: { color: "rgba(31,95,139,.12)" } }],
