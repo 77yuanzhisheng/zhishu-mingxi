@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>知数明析｜离散数学智学平台</title>
-  <link rel="stylesheet" href="/style.css?v=58">
+  <link rel="stylesheet" href="/style.css?v=59">
   <link rel="stylesheet" href="/xiaoxi-companion.css?v=2">
   <!-- 教师端修复专用样式。写在这里（而非 style.css）是为了不引出第三个 ?v= 版本号，
        避免与其它补丁包的缓存击穿改动相互覆盖。 -->
@@ -323,6 +323,16 @@
                 <span class="workbench-figure workbench-figure-tools" aria-hidden="true">1 0<br>0 1</span>
                 <span><strong>算法工具</strong><small>运行真值表、关系闭包或图算法。</small></span>
               </a>
+            </div>
+          </section>
+
+          <section class="workbench-practice" aria-labelledby="workbenchPracticeTitle">
+            <div class="workbench-progress-heading">
+              <h3 id="workbenchPracticeTitle">动手练一题</h3>
+              <a href="/practice" data-site-tab="practice">更多自测</a>
+            </div>
+            <div id="dashboardPractice">
+              <p class="workbench-note" role="status">正在加载自测题…</p>
             </div>
           </section>
 
@@ -1084,7 +1094,7 @@
   <script src="/team4-utils.js?v=7"></script>
   <script src="/chat-stream-utils.js?v=1"></script>
   <script defer src="/xiaoxi-companion.js?v=2"></script>
-  <script defer src="/app.js?v=83"></script>
+  <script defer src="/app.js?v=84"></script>
   <script defer src="/course-map.js?v=1"></script>
   <script defer src="/seven-bridges.js?v=2"></script>
 </body>

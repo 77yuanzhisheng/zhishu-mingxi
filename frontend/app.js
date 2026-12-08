@@ -103,7 +103,7 @@ const learningState = {
   report: null,
 };
 
-const dashboardState = { chart: null };
+const dashboardState = { chart: null, practiceQuestionId: null };
 const gradingState = {
   questions: [], selectedQuestion: null, startedAt: Date.now(), loaded: false,
   ocrFile: null, submitting: false, proofSteps: [], explanationSteps: [], explanationIndex: 0,
@@ -733,6 +733,22 @@ document.getElementById("undoProofStepButton").addEventListener("click", undoPro
 document.getElementById("finishProofButton").addEventListener("click", finishProof);
 document.getElementById("nextProofExplanationButton").addEventListener("click", revealNextProofExplanation);
 document.getElementById("continueLearningButton").addEventListener("click", continueLearning);
+document.getElementById("dashboardPractice").addEventListener("click", async (event) => {
+  const button = event.target.closest(".practice-option");
+  if (!button || practiceState.answered.has(button.dataset.questionId)) return;
+
+  const saving = submitPracticeAnswer(button.dataset.questionId, Number(button.dataset.optionIndex));
+  renderDashboardPractice();
+  renderDashboard();
+  const feedback = document.querySelector("#dashboardPractice .practice-explanation");
+  if (feedback) {
+    feedback.tabIndex = -1;
+    feedback.focus({ preventScroll: true });
+    feedback.scrollIntoView({ block: "nearest" });
+  }
+  await saving;
+  if (authState.user && getTabFromLocation() === "dashboard") loadLearningReport({ silent: true });
+});
 document.getElementById("generateCompanionButton").addEventListener("click", generateCompanionAdvice);
 document.getElementById("companionPracticeButton").addEventListener("click", startCompanionAction);
 document.getElementById("companionPathButton").addEventListener("click", () => switchTab("learning"));
@@ -1244,6 +1260,10 @@ function switchTab(tabName, updateHistory = true) {
     }
   }
   if (tabName === "dashboard") {
+    if (classState.role !== "teacher") {
+      practiceQuestionsRequest ??= loadPracticeQuestions();
+      practiceQuestionsRequest.then(renderDashboardPractice);
+    }
     renderDashboard();
     loadLearningReport({ silent: true });
     setTimeout(() => dashboardState.chart?.resize(), 0);
@@ -3607,7 +3627,21 @@ function renderPracticePage(target, questions, questionHtml) {
   });
 }
 
-function renderPracticeQuestion(question) {
+function renderDashboardPractice() {
+  if (classState.role === "teacher" || !authState.user) return;
+  const question = practiceQuestions.find((item) => item.id === dashboardState.practiceQuestionId)
+    || practiceQuestions.find((item) => item.nodeId === learningState.currentNodeId)
+    || practiceQuestions.find((item) => item.module === "relations")
+    || practiceQuestions[0];
+  if (!question) return;
+  dashboardState.practiceQuestionId = question.id;
+
+  const target = document.getElementById("dashboardPractice");
+  target.innerHTML = renderPracticeQuestion(question, { lockAnswered: true });
+  typesetMath(target);
+}
+
+function renderPracticeQuestion(question, { lockAnswered = false } = {}) {
   const answered = practiceState.answered.get(question.id);
   const resultClass = answered
     ? answered.isCorrect ? "correct" : "wrong"
@@ -3636,7 +3670,7 @@ function renderPracticeQuestion(question) {
             correct ? "correct-option" : "",
           ].filter(Boolean).join(" ");
           return `
-            <button class="practice-option ${optionClass}" type="button" data-question-id="${escapeHtml(question.id)}" data-option-index="${index}">
+            <button class="practice-option ${optionClass}" type="button" data-question-id="${escapeHtml(question.id)}" data-option-index="${index}" ${lockAnswered && answered ? "disabled" : ""}>
               <span>${String.fromCharCode(65 + index)}</span>
               <strong>${escapeHtml(option)}</strong>
             </button>
@@ -4263,29 +4297,33 @@ async function submitPracticeAnswer(questionId, selectedIndex) {
   updateCurrentLearningNodeText();
   renderPracticeList();
 
+  // 仪表盘使用本设备的学习事件，选择题答完后立即计入活动。
+  const localEvents = readAllLocalLearningEvents();
+  localEvents.push({
+    user_id: getCurrentUserId(),
+    node_id: question.nodeId,
+    node_name: question.nodeName,
+    event_type: "answer",
+    is_correct: isCorrect,
+    timestamp: new Date().toISOString(),
+  });
+  try {
+    localStorage.setItem("learning_events", JSON.stringify(localEvents.slice(-100)));
+  } catch (error) {
+    console.warn("保存本地答题记录失败:", error);
+  }
+
   try {
     const response = await postJson("/api/learning/update-mastery", {
       user_id: getCurrentUserId(),
       node_id: question.nodeId,
       correct: isCorrect,
     });
-    if (!response.ok) {
-      throw new Error("答题事件记录失败");
-    }
+    if (!response.ok) throw new Error("答题事件记录失败");
   } catch (error) {
-    const localEvents = readAllLocalLearningEvents();
-    localEvents.push({
-      user_id: getCurrentUserId(),
-      node_id: question.nodeId,
-      node_name: question.nodeName,
-      event_type: "answer",
-      is_correct: isCorrect,
-      timestamp: new Date().toISOString(),
-    });
-    localStorage.setItem("learning_events", JSON.stringify(localEvents.slice(-100)));
+    console.warn("更新选择题掌握度失败:", error);
   }
-  // 同步写入学情事件（填空题/批阅题已上报，选择题补齐：供 path/report/时间线使用）
-  reportPracticeEvent(question, isCorrect, "", "single");
+  await reportPracticeEvent(question, isCorrect, "", "single");
 }
 
 function updatePracticeScore() {

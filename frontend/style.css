@@ -2639,7 +2639,7 @@ th {
 .student-workbench {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(250px, 290px);
-  grid-template-areas: "resume progress" "overview progress";
+  grid-template-areas: "resume progress" "overview progress" "practice practice";
   gap: 22px;
   align-items: start;
 }
@@ -2769,11 +2769,17 @@ th {
 .workbench-activity { margin-top: 16px; }
 .workbench-activity h4 { margin: 0; font-size: 14px; }
 .workbench-activity .activity-chart { min-height: 162px; }
+.workbench-practice { grid-area: practice; min-width: 0; }
+.workbench-practice .workbench-progress-heading { margin-bottom: 10px; }
+.workbench-practice .practice-card h4 { overflow-wrap: anywhere; }
+.workbench-practice .practice-option { min-width: 0; overflow-wrap: anywhere; }
+.workbench-practice .practice-option:disabled { opacity: 1; cursor: default; }
+.workbench-practice .practice-explanation:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
 @media (max-width: 760px) {
   .student-workbench {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "resume" "overview" "progress";
+    grid-template-areas: "resume" "overview" "practice" "progress";
   }
 }
 @media (max-width: 480px) {
