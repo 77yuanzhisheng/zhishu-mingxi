@@ -243,13 +243,6 @@ button:disabled {
   border-top: 1px solid var(--cover-rule);
   padding-top: 12px;
 }
-.course-branch-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 5px;
-}
 .course-logic-slide h3 { margin: 0; font-size: clamp(15px, 1.6vw, 20px); }
 .course-map .course-textbook-link {
   min-height: 30px;
@@ -261,6 +254,12 @@ button:disabled {
   text-underline-offset: 3px;
 }
 .course-map .course-textbook-link:hover { background: #e6eef9; }
+.course-logic-slide h3 .course-textbook-link {
+  padding-inline: 0;
+  font: inherit;
+  color: inherit;
+  text-decoration-color: var(--cover-blue);
+}
 .course-slide-actions {
   display: flex;
   flex-wrap: wrap;
