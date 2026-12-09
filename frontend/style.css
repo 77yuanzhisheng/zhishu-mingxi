@@ -340,6 +340,18 @@ button:disabled {
   padding: 10px 0 22px;
   border-top: 1px solid var(--cover-rule);
 }
+@media (min-width: 661px) {
+  .site-home {
+    display: grid;
+    grid-template-rows: auto 1fr;
+  }
+  .site-home > main {
+    display: grid;
+    grid-template-rows: 1fr auto;
+  }
+  .home-features { padding-bottom: clamp(22px, 5vh, 54px); }
+}
+
 .home-features .home-feature {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
