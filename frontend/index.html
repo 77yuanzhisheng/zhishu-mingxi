@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>知数明析｜离散数学智学平台</title>
-  <link rel="stylesheet" href="/style.css?v=60">
+  <link rel="stylesheet" href="/style.css?v=61">
   <link rel="stylesheet" href="/xiaoxi-companion.css?v=2">
   <!-- 教师端修复专用样式。写在这里（而非 style.css）是为了不引出第三个 ?v= 版本号，
        避免与其它补丁包的缓存击穿改动相互覆盖。 -->
@@ -296,45 +296,47 @@
       <section id="dashboard" class="panel active">
         <!-- 学生工作台，由 updateRoleInterface 按角色切换显隐 -->
         <div id="studentDashboardView" class="student-workbench">
-          <section class="workbench-resume" aria-labelledby="workbenchResumeTitle">
-            <div>
-              <h3 id="workbenchResumeTitle">下一步学习</h3>
-              <p id="dashboardNextStep" class="workbench-next">正在读取学习记录…</p>
-            </div>
-            <button id="continueLearningButton">继续学习</button>
-          </section>
+          <div class="workbench-study">
+            <section class="workbench-resume" aria-labelledby="workbenchResumeTitle">
+              <div>
+                <h3 id="workbenchResumeTitle">下一步学习</h3>
+                <p id="dashboardNextStep" class="workbench-next">正在读取学习记录…</p>
+              </div>
+              <button id="continueLearningButton">继续学习</button>
+            </section>
 
-          <section class="workbench-overview" aria-labelledby="workbenchOverviewTitle">
-            <h3 id="workbenchOverviewTitle">课程功能</h3>
-            <div class="workbench-features">
-              <a class="workbench-feature" href="/knowledge-graph" data-site-tab="graph">
-                <span class="workbench-figure workbench-figure-graph" aria-hidden="true"><i></i><i></i><i></i></span>
-                <span><strong>知识图谱</strong><small>查看概念关系，回到需要复习的知识点。</small></span>
-              </a>
-              <a class="workbench-feature" href="/textbook-center" data-site-tab="textbook">
-                <span class="workbench-figure workbench-figure-book" aria-hidden="true"><i></i><i></i></span>
-                <span><strong>交互式教材</strong><small>按章节读定义，用例子验证结论。</small></span>
-              </a>
-              <a class="workbench-feature" href="/qa" data-site-tab="chat">
-                <span class="workbench-figure workbench-figure-chat" aria-hidden="true"><i></i><i></i></span>
-                <span><strong>课程问答</strong><small>提出疑问，查看分步解释与参考依据。</small></span>
-              </a>
-              <a class="workbench-feature" href="/tool-center" data-site-tab="tools">
-                <span class="workbench-figure workbench-figure-tools" aria-hidden="true">1 0<br>0 1</span>
-                <span><strong>算法工具</strong><small>运行真值表、关系闭包或图算法。</small></span>
-              </a>
-            </div>
-          </section>
+            <section class="workbench-overview" aria-labelledby="workbenchOverviewTitle">
+              <h3 id="workbenchOverviewTitle">课程功能</h3>
+              <div class="workbench-features">
+                <a class="workbench-feature" href="/knowledge-graph" data-site-tab="graph">
+                  <span class="workbench-figure workbench-figure-graph" aria-hidden="true"><i></i><i></i><i></i></span>
+                  <span><strong>知识图谱</strong><small>查看概念关系，回到需要复习的知识点。</small></span>
+                </a>
+                <a class="workbench-feature" href="/textbook-center" data-site-tab="textbook">
+                  <span class="workbench-figure workbench-figure-book" aria-hidden="true"><i></i><i></i></span>
+                  <span><strong>交互式教材</strong><small>按章节读定义，用例子验证结论。</small></span>
+                </a>
+                <a class="workbench-feature" href="/qa" data-site-tab="chat">
+                  <span class="workbench-figure workbench-figure-chat" aria-hidden="true"><i></i><i></i></span>
+                  <span><strong>课程问答</strong><small>提出疑问，查看分步解释与参考依据。</small></span>
+                </a>
+                <a class="workbench-feature" href="/tool-center" data-site-tab="tools">
+                  <span class="workbench-figure workbench-figure-tools" aria-hidden="true">1 0<br>0 1</span>
+                  <span><strong>算法工具</strong><small>运行真值表、关系闭包或图算法。</small></span>
+                </a>
+              </div>
+            </section>
 
-          <section class="workbench-practice" aria-labelledby="workbenchPracticeTitle">
-            <div class="workbench-progress-heading">
-              <h3 id="workbenchPracticeTitle">动手练一题</h3>
-              <a href="/practice" data-site-tab="practice">更多自测</a>
-            </div>
-            <div id="dashboardPractice">
-              <p class="workbench-note" role="status">正在加载自测题…</p>
-            </div>
-          </section>
+            <section class="workbench-practice" aria-labelledby="workbenchPracticeTitle">
+              <div class="workbench-progress-heading">
+                <h3 id="workbenchPracticeTitle">动手练一题</h3>
+                <a href="/practice" data-site-tab="practice">更多自测</a>
+              </div>
+              <div id="dashboardPractice">
+                <p class="workbench-note" role="status">正在加载自测题…</p>
+              </div>
+            </section>
+          </div>
 
           <aside class="workbench-progress" aria-labelledby="workbenchProgressTitle">
             <div class="workbench-progress-heading">
@@ -359,6 +361,7 @@
               <h4>建议复习教材</h4>
               <div id="dashboardTextbookRecommendations"></div>
             </section>
+          </aside>
         </div>
 
         <!-- 教师视图：班级学情总览。数据来自既有的 GET /api/class/{id}/report，不新增接口。 -->
@@ -1094,7 +1097,7 @@
   <script src="/team4-utils.js?v=7"></script>
   <script src="/chat-stream-utils.js?v=1"></script>
   <script defer src="/xiaoxi-companion.js?v=2"></script>
-  <script defer src="/app.js?v=84"></script>
+  <script defer src="/app.js?v=85"></script>
   <script defer src="/course-map.js?v=1"></script>
   <script defer src="/seven-bridges.js?v=2"></script>
 </body>

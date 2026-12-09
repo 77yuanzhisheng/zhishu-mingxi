@@ -4768,27 +4768,29 @@ async function renderDashboardTextbookRecommendations(recommendationNodes, sourc
     .sort((a, b) => b.nodeIds.size - a.nodeIds.size)
     .slice(0, 3);
 
-  const recommendationsHtml = topChapters.map((chapter) => {
-    const sections = Array.from(chapter.sections.values()).slice(0, 3);
-    const sectionButtons = sections.map((section) => `
-      <button class="textbook-section-button" onclick="openTextbookKP('${section.kpId}')">
-        <span>第${escapeHtml(section.section)}节 · ${escapeHtml(section.sectionTitle)}</span>
-        <em>${window.Team4Utils?.textbookRecommendationBadge(section.nodes.size, source) || `${section.nodes.size} 个待巩固点`}</em>
-      </button>
-    `).join("");
-
+  const sections = topChapters.flatMap((chapter) => Array.from(chapter.sections.values()).slice(0, 3));
+  const renderSection = (section) => {
+    const title = section.sectionTitle || (section.section ? `第${section.section}节` : "查看对应教材");
+    const badge = window.Team4Utils?.textbookRecommendationBadge(section.nodes.size, source) || `${section.nodes.size} 个待巩固点`;
     return `
-    <div class="textbook-recommendation-item">
-      <div class="textbook-rec-header">
-        <strong>${escapeHtml(chapter.chapterTitle)}</strong>
-        <span class="textbook-rec-badge">${window.Team4Utils?.textbookRecommendationBadge(chapter.nodeIds.size, source) || `${chapter.nodeIds.size} 个待巩固点`}</span>
-      </div>
-      ${sectionButtons}
-    </div>
-  `;
-  }).join("");
-
-  container.innerHTML = recommendationsHtml;
+      <button class="textbook-section-button" type="button" data-textbook-kp="${escapeHtml(section.kpId)}">
+        <span>${escapeHtml(title)}</span>
+        <em>${escapeHtml(badge)}</em>
+      </button>
+    `;
+  };
+  const visibleSections = sections.slice(0, 2);
+  const extraSections = sections.slice(2);
+  const expanded = container.querySelector("details")?.open;
+  container.innerHTML = visibleSections.map(renderSection).join("") + (extraSections.length ? `
+    <details class="workbench-recommendations-more"${expanded ? " open" : ""}>
+      <summary>其余 ${extraSections.length} 节</summary>
+      ${extraSections.map(renderSection).join("")}
+    </details>
+  ` : "");
+  container.querySelectorAll("[data-textbook-kp]").forEach((button) => {
+    button.addEventListener("click", () => window.openTextbookKP(button.dataset.textbookKp));
+  });
   card.hidden = false;
 }
 
