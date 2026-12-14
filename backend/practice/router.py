@@ -283,6 +283,41 @@ def count_practice_questions_by_node() -> Dict[str, int]:
     return dict(Counter(question["nodeId"] for question in questions if question.get("nodeId")))
 
 
+def build_practice_question_index() -> Dict[str, Dict[str, str]]:
+    """题目 id → 题干 / 参考答案，供教师端回看「最近做题」。
+
+    answer_events 里只存了 question_id 和学生的 answer_text，题目内容需要反向查题库。
+    覆盖三类 id：
+      - q_bank_*            选择题题库.md
+      - q_teacher_*         老师训练题库.json 的填空题（前端转成选择题）
+      - e{exam}_{type}_{n}  老师题库的证明/计算题
+    只返回题干与参考答案文本；不返回选项顺序（老师题库的干扰项是随机抽取的，
+    回看时重排会和学生当时看到的顺序不一致）。
+    """
+
+    index: Dict[str, Dict[str, str]] = {}
+    for question in parse_quiz_bank_md() + load_teacher_fill_questions():
+        options = question.get("options") or []
+        answer_index = question.get("answer")
+        answer_text = (
+            options[answer_index]
+            if isinstance(answer_index, int) and 0 <= answer_index < len(options)
+            else ""
+        )
+        index[question["id"]] = {
+            "content": question.get("question", ""),
+            "answer": answer_text,
+        }
+    for exam in _load_teacher_exams():
+        for kind in ("proof", "calc"):
+            for idx, item in enumerate(exam.get(kind, []), 1):
+                index[f"e{exam['id']}_{kind}_{idx}"] = {
+                    "content": item.get("q", ""),
+                    "answer": item.get("a", ""),
+                }
+    return index
+
+
 @router.get("/questions")
 def get_practice_questions(
     module: Optional[str] = Query(default=None, description="按模块过滤"),

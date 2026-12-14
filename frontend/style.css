@@ -556,14 +556,43 @@ button:disabled {
 
 .nav-list {
   display: grid;
-  gap: clamp(16px, 2.6vh, 28px);
+  gap: 0;
   min-height: 0;
   overflow-y: auto;
   scrollbar-color: #63838c var(--navy);
 }
 
-.nav-group { display: grid; gap: 4px; }
-.nav-group p { margin: 0 10px 3px; color: #b6d0d5; font-size: 12px; }
+.nav-group { display: grid; gap: 3px; padding-block: clamp(6px, 1.35vh, 16px); }
+.nav-group:first-child { padding-top: 0; }
+.nav-group + .nav-group, .nav-item[data-tab="lessonPrep"]:not([hidden]) + .nav-item {
+  border-top: 1px solid #45616a;
+}
+.nav-item[data-tab="lessonPrep"]:not([hidden]) + .nav-item {
+  margin-top: 5px;
+  box-shadow: 0 -5px var(--navy), 0 -6px #45616a;
+  border-top-color: transparent;
+}
+.nav-item[data-tab="lessonPrep"] { margin-bottom: 4px; }
+.nav-item[data-lens] strong::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 10px 2px 1px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: .7;
+}
+.nav-item[data-tab="graph"]:not([data-lens]) strong::before { content: "◇"; margin-right: 7px; }
+@media (min-width: 901px) {
+  .nav-list { flex: 1; grid-template-rows: auto auto auto; align-content: start; }
+  .nav-group { gap: clamp(2px, .45vh, 8px); }
+  .nav-list .nav-item { min-height: clamp(35px, 5.32vh, 68px); }
+  .nav-list .nav-item strong { font-size: clamp(15px, 1.15vw, 17px); }
+  .nav-list:has([data-tab="lessonPrep"]:not([hidden])) .nav-item { min-height: clamp(38px, 6.6vh, 78px); }
+}
+
+
 
 .nav-item {
   width: 100%;
@@ -3134,7 +3163,9 @@ th {
   }
 
   .nav-group { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .nav-group p { grid-column: 1 / -1; }
+  .nav-group .nav-item[data-tab="lessonPrep"]:not([hidden]) + .nav-item { box-shadow: none; margin: 0; }
+  .nav-item[data-tab="lessonPrep"] { margin: 0; }
+
   .nav-item { min-height: 42px; }
   .sidebar-account { grid-column: 1 / -1; }
 
@@ -4421,4 +4452,382 @@ th {
     grid-column: 2;
     justify-self: start;
   }
+}
+
+/* ==================== 教师端：班级管理与班级学情 → 学生个人学情 ==================== */
+.class-row.active {
+  border-color: #7fb8ab;
+  background: #eef8f5;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.student-report-list article.student-report-row {
+  cursor: pointer;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.student-report-list article.student-report-row:hover,
+.student-report-list article.student-report-row:focus-within {
+  border-color: #9fc4d8;
+  background: #f3fbfa;
+}
+
+.student-report-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.student-report-open {
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.student-detail-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(15, 23, 42, 0.48);
+}
+
+.student-detail-drawer {
+  display: flex;
+  width: min(640px, 100%);
+  height: 100%;
+  flex-direction: column;
+  background: #ffffff;
+  box-shadow: -18px 0 48px rgba(15, 23, 42, 0.24);
+  animation: student-detail-in 180ms ease-out;
+}
+
+@keyframes student-detail-in {
+  from { transform: translateX(28px); opacity: 0.6; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+.student-detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 24px 16px;
+  border-bottom: 1px solid var(--line);
+  background: #f8fbfd;
+}
+
+.student-detail-head h3 {
+  margin: 4px 0 4px;
+  font-size: 22px;
+}
+
+.student-detail-head .hint {
+  margin: 0;
+}
+
+.student-detail-head .ghost-button {
+  flex: 0 0 auto;
+}
+
+.student-detail-body {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 20px;
+  overflow-y: auto;
+  padding: 18px 24px 28px;
+}
+
+.student-detail-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.student-detail-metrics article {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f8fbfd;
+}
+
+.student-detail-metrics span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.student-detail-metrics strong {
+  color: var(--primary-dark);
+  font-size: 24px;
+  line-height: 1.1;
+}
+
+.student-detail-section {
+  display: grid;
+  gap: 10px;
+}
+
+.student-detail-section h4 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.student-detail-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.student-detail-radar {
+  width: 100%;
+  height: 250px;
+  min-height: 250px;
+}
+
+.student-detail-list {
+  display: grid;
+  gap: 8px;
+}
+
+.student-detail-list article {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #f8fbfd;
+}
+
+.student-detail-list article > div {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.student-detail-list article > div span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.student-detail-list article strong {
+  overflow-wrap: anywhere;
+}
+
+.student-detail-list.empty-state {
+  padding: 16px;
+  color: var(--muted);
+  border: 1px dashed var(--line);
+  border-radius: 7px;
+  background: #fbfdff;
+}
+
+/* 最近做题：点击展开题干、学生作答与参考答案 */
+.student-detail-event {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #f8fbfd;
+}
+
+.student-detail-event summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.student-detail-event summary::-webkit-details-marker {
+  display: none;
+}
+
+.student-detail-event summary::before {
+  flex: 0 0 auto;
+  color: var(--muted);
+  content: "▸";
+  font-size: 12px;
+}
+
+.student-detail-event[open] summary::before {
+  content: "▾";
+}
+
+.student-detail-event-head {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+}
+
+.student-detail-event-head strong {
+  overflow-wrap: anywhere;
+}
+
+.student-detail-event-head span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.student-detail-event-body {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px 14px;
+  border-top: 1px dashed var(--line);
+  background: #ffffff;
+}
+
+.student-detail-event-body p {
+  margin: 0;
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+.student-detail-event-body b {
+  display: inline-block;
+  min-width: 64px;
+  margin-right: 6px;
+  color: var(--primary-dark);
+  font-size: 12px;
+}
+
+.student-detail-event-text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.student-detail-event-source {
+  color: var(--muted) !important;
+  font-size: 11.5px !important;
+}
+
+.student-detail-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--line);
+  background: #f8fbfd;
+}
+
+body.student-detail-open {
+  overflow: hidden;
+}
+
+@media (max-width: 760px) {
+  .student-detail-drawer {
+    width: 100%;
+  }
+
+  .student-detail-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .student-detail-head,
+  .student-detail-body,
+  .student-detail-foot {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
+/* 课程地图：与上方选中的章节同步 */
+.course-application { color: var(--cover-blue); margin: 12px 0 0; font-size: clamp(13px,1.1vw,16px); line-height: 1.55; }
+@media (max-width: 700px) {
+  .home-header .site-brand { min-width: 0; font-size: 15px; }
+  .home-header-actions { flex: none; }
+  .platform-method { display: block; font-size: 11px; line-height: 1.55; }
+}
+.class-toolbar {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 14px 18px; background: white; border-left: 4px solid var(--accent);
+}
+.class-toolbar label { font-weight: 700; }
+.class-toolbar select, #rosterSearch {
+  border: 1px solid #b9cccf; border-radius: 6px; padding: 9px;
+  background: white; color: var(--text); min-width: 0; max-width: 100%;
+}
+.class-toolbar select { width: min(340px, 100%); }
+#classInvite { margin-right:auto; font-variant-numeric:tabular-nums; }
+#createClassForm { margin: 12px 0; }
+#createClassError { color: var(--danger); }
+#teacherDashboardSummary { margin: 16px 0 10px; }
+#teacherCharts { grid-template-columns: minmax(0, 3fr) minmax(250px, 2fr); }
+#teacherCharts h3, .roster-panel h3 { margin:0; }
+#teacherCharts summary { cursor:pointer; color: var(--primary); }
+#teacherCharts .learning-chart { height: clamp(230px,30vh,360px); min-height:0; }
+#teacherCharts .learning-chart.chart-empty { height:auto; margin: 16px 0; color:var(--muted); }
+#teacherWeakNodeRanking { max-height: 320px; overflow-y:auto; }
+.roster-panel { margin-top: 16px; }
+.roster-panel .section-title { flex-wrap:wrap; }
+#rosterSearch { width: 220px; }
+#classStudentList article { flex-wrap: wrap; }
+#classStudentList .student-report-actions { margin-left: auto; }
+#classOverview article { gap: 4px; padding: 14px 18px; }
+#classOverview article:first-child { border-top: 3px solid var(--primary); }
+@media (max-width: 900px) {
+  #teacherCharts { grid-template-columns: minmax(0,1fr); }
+  #classOverview { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #classOverview article { padding:12px; }
+  .class-toolbar { padding:12px; gap:8px; }
+  .class-toolbar select { width:100%; }
+  #classInvite { width:100%; }
+  #rosterSearch { width:100%; }
+  #classStudentList .student-report-actions { margin:0 auto 0 0; }
+  #classStudentList .student-report-open { min-height:38px; }
+  .roster-panel { margin-bottom: 72px; }
+}
+
+/* 三列相连，沿着当前选中的节点展开下一层。 */
+.atlas-summary { margin:0 0 18px; color: var(--muted); line-height:1.65; }
+.atlas-flow { display:grid; grid-template-columns: minmax(175px, .85fr) minmax(170px, .9fr) minmax(280px,1.7fr); gap: clamp(22px,2.8vw,60px); align-items:start; }
+.atlas-flow section { min-width:0; scroll-margin-top:85px; }
+.atlas-flow h3 { margin:0 0 15px; font-size:18px; line-height:1.65; }
+.atlas-flow h4 { margin: 22px 0 6px; }
+.atlas-flow p, .atlas-flow li { line-height:1.8; margin: 0 0 12px; }
+.atlas-flow li::marker { color:var(--primary); font-weight:700; }
+.atlas-choices { display:grid; gap:8px; }
+.atlas-choices button {
+  position:relative; display:flex; align-items:center; flex-wrap:wrap;
+  padding: 12px; justify-content:space-between; gap: 6px; text-align:left;
+  color: var(--navy); background:white; border:1px solid var(--line);
+}
+.atlas-choices span { overflow-wrap:anywhere; }
+.atlas-choices small { font-weight:400; font-size:12px; color:var(--muted); }
+.atlas-choices button:hover { border-color:var(--primary); }
+.atlas-choices [aria-pressed="true"] { background:var(--navy); color:white; border-color:var(--navy); }
+.atlas-choices [aria-pressed="true"] small { color:var(--mint); }
+.atlas-flow > section:not(.atlas-end) [aria-pressed="true"]::after {
+  content:""; position:absolute; left:100%; top:50%; width:clamp(22px,2.8vw,60px); height:2px; background:var(--accent);
+}
+.atlas-flow > section:not(.atlas-end) [aria-pressed="true"]::before {
+  content:""; position:absolute; left:calc(100% + clamp(22px,2.8vw,60px) - 6px);
+  top:calc(50% - 3px); border:solid var(--accent); border-width:2px 2px 0 0; width:6px; height:6px; transform:rotate(45deg);
+}
+.atlas-end { background:white; padding:clamp(18px,2vw,34px); border-top:3px solid var(--primary); overflow-wrap:anywhere; }
+.atlas-count { display:flex; justify-content:space-between; gap:12px; color:var(--primary); margin-bottom:18px; }
+.atlas-count span { flex:none; }
+.atlas-link { display:grid; gap:12px; border-top:1px solid var(--line); padding-top:18px; margin-top:24px; }
+.atlas-link select { width:100%; padding:10px; color:var(--navy); background:white; border:1px solid #b9cccf; border-radius:6px; }
+.atlas-link > button { justify-self:start; background:transparent; color:var(--primary); padding:0; text-align:left; border:none; }
+@media (max-width: 1080px) {
+  .atlas-flow { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+  .atlas-flow .atlas-end { grid-column:1/-1; }
+  .atlas-flow .atlas-choices button::after, .atlas-flow .atlas-choices button::before { display:none; }
+}
+@media (max-width: 760px) {
+  .atlas-flow { grid-template-columns:minmax(0,1fr); }
+  .atlas-choices { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .atlas-choices button { padding:9px; font-size:14px; }
+  .atlas-flow h3 { margin-bottom:8px; }
 }

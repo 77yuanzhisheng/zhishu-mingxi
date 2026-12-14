@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>知数明析｜离散数学智学平台</title>
-  <link rel="stylesheet" href="/style.css?v=62">
+  <link rel="stylesheet" href="/style.css?v=63">
   <link rel="stylesheet" href="/xiaoxi-companion.css?v=2">
   <!-- 教师端修复专用样式。写在这里（而非 style.css）是为了不引出第三个 ?v= 版本号，
        避免与其它补丁包的缓存击穿改动相互覆盖。 -->
@@ -76,7 +76,7 @@
     <header class="home-header">
       <div class="home-inner home-header-row">
         <a class="site-brand" href="/" data-site-tab="home">
-          <strong>离散数学智学平台</strong>
+          <strong><span class="platform-method">知识图谱与符号推理驱动的</span>离散数学智学平台</strong>
         </a>
         <div class="home-header-actions">
           <button class="ghost-button" type="button" data-auth-mode="register">注册</button>
@@ -105,6 +105,7 @@
             <button id="courseGraphTab" type="button" role="tab" aria-controls="courseGraph" aria-selected="false" tabindex="-1">图论</button>
             <button id="courseAlgebraTab" type="button" role="tab" aria-controls="courseAlgebra" aria-selected="false" tabindex="-1">近世代数</button>
           </div>
+          <p id="courseApplication" class="course-application">人工智能 · 用谓词和量词表示知识，检验推理是否成立。</p>
           <div id="courseViewport" class="course-viewport">
             <div id="courseLogic" class="course-slide course-logic-slide" role="tabpanel" aria-labelledby="courseLogicTab">
               <section aria-labelledby="coursePropositionalTitle">
@@ -156,12 +157,12 @@
 
       <nav class="home-features" aria-label="学习与教学入口">
         <button class="home-feature" type="button" data-site-tab="textbook" aria-labelledby="homeTextbookLabel" aria-describedby="homeTextbookDescription">
-          <span id="homeTextbookLabel">交互式教材</span>
+          <span id="homeTextbookLabel">交互式学习</span>
           <span class="home-feature-arrow" aria-hidden="true">→</span>
           <span id="homeTextbookDescription" class="home-feature-description">按章节学习，用交互示例理解定义与定理。</span>
         </button>
         <button class="home-feature" type="button" data-site-tab="chat" aria-labelledby="homeChatLabel" aria-describedby="homeChatDescription">
-          <span id="homeChatLabel">课程问答</span>
+          <span id="homeChatLabel">AI 学伴问答</span>
           <span class="home-feature-arrow" aria-hidden="true">→</span>
           <span id="homeChatDescription" class="home-feature-description">围绕课程知识提问，逐步查看推导与依据。</span>
         </button>
@@ -249,25 +250,24 @@
 
       <button id="toggleNavigationButton" class="nav-toggle" type="button" aria-expanded="false" aria-controls="workspaceNavigation">功能菜单</button>
       <nav id="workspaceNavigation" class="nav-list" aria-label="功能导航">
-        <div class="nav-group" role="group" aria-label="工作台">
-          <p>工作台</p>
+        <div class="nav-group" role="group" aria-label="学习与班级">
           <button class="nav-item" type="button" data-tab="dashboard"><strong id="navTitleDashboard">个人仪表盘</strong></button>
-          <button class="nav-item" type="button" data-tab="learning"><strong id="navTitleLearning">个人学情</strong></button>
+          <button class="nav-item" type="button" data-tab="learning" data-role-only="student" hidden><strong>个人学情</strong></button>
           <button class="nav-item" type="button" data-tab="companion" data-role-only="student" hidden><strong>今日学习</strong></button>
+          <button class="nav-item" type="button" data-tab="classes" data-role-only="student" hidden><strong>我的班级</strong></button>
         </div>
         <div class="nav-group" role="group" aria-label="课程学习">
-          <p>课程学习</p>
           <button class="nav-item" type="button" data-tab="graph"><strong>知识图谱</strong></button>
-          <button class="nav-item" type="button" data-tab="textbook"><strong>交互式教材</strong></button>
-          <button class="nav-item" type="button" data-tab="chat"><strong>课程问答</strong></button>
+          <button class="nav-item" type="button" data-tab="graph" data-lens="questions"><strong>问题图谱</strong></button>
+          <button class="nav-item" type="button" data-tab="graph" data-lens="abilities"><strong>能力图谱</strong></button>
+          <button class="nav-item" type="button" data-tab="textbook"><strong>交互式学习</strong></button>
+          <button class="nav-item" type="button" data-tab="chat"><strong>AI 学伴问答</strong></button>
           <button class="nav-item" type="button" data-tab="tools"><strong>算法工具</strong></button>
           <button class="nav-item" type="button" data-tab="practice" data-role-only="student" hidden><strong>自测练习</strong></button>
         </div>
-        <div class="nav-group" role="group" aria-label="班级与教学">
-          <p>班级与教学</p>
-          <button class="nav-item" type="button" data-tab="classes"><strong>班级管理</strong></button>
-          <button class="nav-item" type="button" data-tab="exam"><strong>在线考试</strong></button>
+        <div class="nav-group" role="group" aria-label="教学与考试">
           <button class="nav-item" type="button" data-tab="lessonPrep" data-role-only="teacher" hidden><strong>智能备课</strong></button>
+          <button class="nav-item" type="button" data-tab="exam"><strong>在线考试</strong></button>
           <button class="nav-item" type="button" id="navTeacherApproval" data-tab="teacherApproval" hidden><strong>教师审批</strong></button>
         </div>
       </nav>
@@ -314,11 +314,11 @@
                 </a>
                 <a class="workbench-feature" href="/textbook-center" data-site-tab="textbook">
                   <span class="workbench-figure workbench-figure-book" aria-hidden="true"><i></i><i></i></span>
-                  <span><strong>交互式教材</strong><small>按章节读定义，用例子验证结论。</small></span>
+                  <span><strong>交互式学习</strong><small>按章节读定义，用例子验证结论。</small></span>
                 </a>
                 <a class="workbench-feature" href="/qa" data-site-tab="chat">
                   <span class="workbench-figure workbench-figure-chat" aria-hidden="true"><i></i><i></i></span>
-                  <span><strong>课程问答</strong><small>提出疑问，查看分步解释与参考依据。</small></span>
+                  <span><strong>AI 学伴问答</strong><small>提出疑问，查看分步解释与参考依据。</small></span>
                 </a>
                 <a class="workbench-feature" href="/tool-center" data-site-tab="tools">
                   <span class="workbench-figure workbench-figure-tools" aria-hidden="true">1 0<br>0 1</span>
@@ -369,42 +369,42 @@
           </aside>
         </div>
 
-        <!-- 教师视图：班级学情总览。数据来自既有的 GET /api/class/{id}/report，不新增接口。 -->
         <div id="teacherDashboardView" hidden>
-          <div class="dashboard-header">
-            <div>
-              <p class="eyebrow">Class Analytics</p>
-              <h3>班级学情总览</h3>
-              <p id="teacherDashboardSummary" class="hint">正在读取班级学情…</p>
-            </div>
-            <div class="button-row">
-              <select id="teacherDashboardClassSelect" aria-label="选择班级" hidden></select>
-              <button id="teacherDashboardRefresh" type="button">刷新学情</button>
-            </div>
+          <div class="class-toolbar">
+            <label for="teacherDashboardClassSelect">当前班级</label>
+            <select id="teacherDashboardClassSelect" hidden></select>
+            <span id="classInvite" class="hint"></span>
+            <button id="teacherDashboardRefresh" type="button" class="ghost-button">刷新学情</button>
+            <button id="toggleCreateClass" type="button" aria-controls="createClassForm" aria-expanded="false">创建班级</button>
           </div>
-
-          <div id="teacherDashboardEmpty" class="data-list empty-state" hidden></div>
-
-          <div id="teacherDashboardBody">
-            <div class="dashboard-metrics">
-              <article><span>班级学生</span><strong id="teacherClassStudentCount">0</strong><small>已加入班级的学生数</small></article>
-              <article><span>班级平均正确率</span><strong id="teacherClassAccuracy">--</strong><small>全班累计答题正确率</small></article>
-              <article><span>待关注学生</span><strong id="teacherClassAttention">0</strong><small>存在薄弱知识点的学生</small></article>
-              <article class="alert-metric"><span>全班薄弱知识点</span><strong id="teacherWeakNodeCount">0</strong><small>按薄弱人数排序</small></article>
-            </div>
-
-            <div class="dashboard-grid">
+          <form id="createClassForm" class="inline-form" hidden>
+            <label for="classNameInput">班级名称</label>
+            <input id="classNameInput" required placeholder="例如 离散数学 2026 秋">
+            <button type="submit">确认创建</button>
+            <span id="createClassError" role="alert"></span>
+          </form>
+          <p id="teacherDashboardSummary" class="hint" role="status">正在读取班级学情…</p>
+          <div id="teacherDashboardBody" hidden>
+            <div id="classOverview" class="dashboard-metrics"></div>
+            <div id="teacherCharts" class="dashboard-grid" hidden>
               <section class="work-panel">
-                <div class="section-title">
-                  <div><p class="eyebrow">Module Mastery</p><h3>班级模块掌握度</h3></div>
-                </div>
-                <div id="teacherClassRadarChart" class="learning-chart">正在读取班级模块掌握度…</div>
+                <h3>班级模块掌握度</h3>
+                <div id="teacherClassRadarChart" class="learning-chart"></div>
+                <details><summary>各模块详细数据</summary><div id="teacherModuleTable" class="student-report-list"></div></details>
               </section>
               <aside class="insight-panel">
                 <h3>全班薄弱知识点</h3>
-                <div id="teacherWeakNodeRanking" class="learning-node-list empty-state">暂无数据。</div>
+                <div id="teacherWeakNodeRanking" class="learning-node-list empty-state"></div>
               </aside>
             </div>
+            <section class="work-panel roster-panel">
+              <div class="section-title">
+                <h3>学生学情明细</h3>
+                <input type="search" id="rosterSearch" placeholder="按姓名或用户 ID 查找" aria-label="查找学生">
+              </div>
+              <div id="classStudentList" class="student-report-list"></div>
+              <p id="rosterEmpty" class="hint" hidden>没有符合条件的学生。</p>
+            </section>
           </div>
         </div>
       </section>
@@ -414,8 +414,8 @@
           <section class="work-panel">
             <div class="section-title">
               <div>
-                <p class="eyebrow">推理大拿 · AI 推理引擎</p>
-                <h3>课程知识问答</h3>
+                <p class="eyebrow">知数明析 · AI 推理引擎</p>
+                <h3>AI 学伴问答</h3>
               </div>
             </div>
 
@@ -568,6 +568,7 @@
       </section>
 
       <section id="graph" class="panel">
+        <div id="courseAtlas" hidden></div>
         <div class="graph-grid">
           <section class="work-panel">
             <div class="section-title">
@@ -617,6 +618,7 @@
               <h4>学情追踪</h4>
               <div id="graphDetailTasks" hidden></div>
             </div>
+            <button type="button" class="ghost-button" id="graphQuestionsLink" hidden></button>
             <div id="graphTextbookLink" hidden></div>
             <div class="study-card" data-guest-only>
               <h4>学习记录与推荐练习</h4>
@@ -705,33 +707,6 @@
         </div>
         </div>
 
-        <!-- 教师视图：班级学情分析（全班汇总 + 逐生明细），数据同 GET /api/class/{id}/report -->
-        <div id="teacherLearningView" hidden>
-          <div class="dashboard-header">
-            <div>
-              <p class="eyebrow">Class Detail</p>
-              <h3>班级学情分析</h3>
-              <p id="teacherLearningSummary" class="hint">正在读取班级学情…</p>
-            </div>
-          </div>
-
-          <div class="learning-grid">
-            <section class="work-panel">
-              <div class="section-title">
-                <div><p class="eyebrow">Students</p><h3>学生学情明细</h3></div>
-              </div>
-              <div id="teacherStudentDetailList" class="student-report-list empty-state">正在读取学生学情…</div>
-            </section>
-            <aside class="insight-panel">
-              <h3>模块掌握度（全班平均）</h3>
-              <div id="teacherModuleTable" class="student-report-list empty-state">暂无数据。</div>
-              <div class="study-card">
-                <h4>全班薄弱知识点（完整）</h4>
-                <div id="teacherWeakNodeRankingFull" class="learning-node-list empty-state">暂无数据。</div>
-              </div>
-            </aside>
-          </div>
-        </div>
       </section>
 
       <section id="practice" class="panel" data-role-only="student">
@@ -945,26 +920,6 @@
           </aside>
         </div>
 
-        <div id="teacherClassView" class="class-layout" hidden>
-          <section class="work-panel">
-            <div class="section-title"><div><p class="eyebrow">Teacher Classroom</p><h3>班级与学生</h3></div></div>
-            <form id="createClassForm" class="inline-form">
-              <label for="classNameInput">班级名称</label>
-              <input id="classNameInput" placeholder="例如 离散数学 2026 春">
-              <button type="submit">创建班级</button>
-            </form>
-            <div id="teacherClassList" class="data-list empty-state">尚未创建班级。</div>
-          </section>
-          <aside class="insight-panel">
-            <h3>班级概览</h3>
-            <div id="classOverview" class="metric-list">
-              <div><span>学生人数</span><strong>0</strong></div>
-              <div><span>平均掌握度</span><strong>--</strong></div>
-              <div><span>待关注学生</span><strong>0</strong></div>
-            </div>
-            <div id="classStudentList" class="student-report-list empty-state">请选择一个班级查看学生学情。</div>
-          </aside>
-        </div>
       </section>
 
       <section id="teacherApproval" class="panel">
@@ -1080,6 +1035,59 @@
     </main>
   </div>
 
+  <!-- 教师端：点学生后弹出的个人学情抽屉 -->
+  <div id="studentDetailOverlay" class="student-detail-overlay" hidden>
+    <aside class="student-detail-drawer" role="dialog" aria-modal="true" aria-labelledby="studentDetailTitle">
+      <header class="student-detail-head">
+        <div>
+          <p class="eyebrow">个人学情</p>
+          <h3 id="studentDetailTitle">学生学情</h3>
+          <p id="studentDetailMeta" class="hint">—</p>
+        </div>
+        <button id="studentDetailClose" class="ghost-button" type="button" aria-label="关闭学生学情">关闭</button>
+      </header>
+
+      <div id="studentDetailStatus" class="inline-status">正在读取学生学情…</div>
+
+      <div id="studentDetailBody" class="student-detail-body" hidden>
+        <div class="student-detail-metrics">
+          <article><span>答题次数</span><strong id="studentDetailAnswers">--</strong></article>
+          <article><span>正确率</span><strong id="studentDetailAccuracy">--</strong></article>
+          <article><span>已练知识点</span><strong id="studentDetailPracticed">--</strong></article>
+          <article><span>薄弱知识点</span><strong id="studentDetailWeakCount">--</strong></article>
+        </div>
+
+        <section class="student-detail-section">
+          <h4>模块掌握度</h4>
+          <div id="studentDetailRadar" class="student-detail-radar"></div>
+        </section>
+
+        <section class="student-detail-section">
+          <h4>知识点掌握</h4>
+          <div id="studentDetailNodes" class="student-detail-list empty-state">暂无数据。</div>
+        </section>
+
+        <section class="student-detail-section">
+          <div class="student-detail-section-head">
+            <h4>最近做题</h4>
+            <span id="studentDetailEventTotal" class="muted-line"></span>
+          </div>
+          <div id="studentDetailEvents" class="student-detail-list empty-state">暂无做题记录。</div>
+        </section>
+
+        <section class="student-detail-section">
+          <h4>考试记录</h4>
+          <div id="studentDetailExams" class="student-detail-list empty-state">暂无考试记录。</div>
+        </section>
+      </div>
+
+      <footer class="student-detail-foot">
+
+        <button id="studentDetailCloseBottom" type="button">关闭</button>
+      </footer>
+    </aside>
+  </div>
+
   <script src="/vendor/echarts/echarts.min.js"></script>
   <script>
     window.MathJax = {
@@ -1101,9 +1109,9 @@
   <script src="/grading-utils.js?v=4"></script>
   <script src="/team4-utils.js?v=7"></script>
   <script src="/chat-stream-utils.js?v=1"></script>
-  <script defer src="/xiaoxi-companion.js?v=2"></script>
-  <script defer src="/app.js?v=86"></script>
-  <script defer src="/course-map.js?v=1"></script>
+  <script defer src="/xiaoxi-companion.js?v=3"></script>
+  <script defer src="/app.js?v=87"></script>
+  <script defer src="/course-map.js?v=2"></script>
   <script defer src="/seven-bridges.js?v=2"></script>
 </body>
 </html>

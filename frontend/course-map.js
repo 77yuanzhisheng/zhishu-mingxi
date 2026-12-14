@@ -6,7 +6,15 @@
   let activeIndex = 0;
   let settleTimer;
 
+  const applications = [
+    "人工智能 · 用谓词和量词表示知识，检验推理是否成立。",
+    "数据库 · 用集合运算描述查询，用关系刻画数据之间的联系。",
+    "计算机网络 · 把路由器和链路建成图，求出最短路径。",
+    "密码学 · 用群中的运算理解密钥交换的数学基础。",
+  ];
+
   function setActive(index) {
+    document.getElementById("courseApplication").textContent = applications[index];
     activeIndex = index;
     tabs.forEach((tab, position) => {
       const active = position === index;

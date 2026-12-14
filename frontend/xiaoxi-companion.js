@@ -1,6 +1,7 @@
 (() => {
   const robot = '<span class="xiaoxi-robot" aria-hidden="true"><i></i><b></b><em></em></span>';
   const prompts = {
+    guide: "请用苏格拉底式提问带我推导当前知识点。先问一个具体的小问题，等我回答后，再根据我的回答追问或提示。每次只问一步，先别给结论。",
     example: "请用一个简短例子解释当前概念，并留一个问题让我自己推一推。",
     practice: "请出一道当前知识点的练习，让我先尝试。",
     proof: "请帮我检查这段证明：\n",
@@ -11,7 +12,7 @@
       "你是离散数学学习伴侣「小析」。用中文简洁地回应，先确认学生卡在哪一步，再给可以继续推理的一步提示。",
       "解释概念时用一个具体小例子。检查证明时指出第一处需核对的推导和依据。出练习时只给题目与可选提示，等学生尝试后再讨论解答。",
       `当前学习位置：${context.label}`,
-      context.notes && `教材要点：${context.notes}`,
+      context.notes && `当前学习内容：${context.notes}`,
       `学生输入：${question}`,
     ].filter(Boolean).join("\n");
   }
@@ -168,6 +169,7 @@
         <div class="xiaoxi-main">
           <p class="xiaoxi-welcome">你好，我是小析。先告诉我你<strong>卡在哪一步</strong>，我们一起把推理走下去。</p>
           <div class="xiaoxi-quick">
+            <button type="button" data-prompt="guide"><span aria-hidden="true">?</span>一步步问我，引导我推理</button>
             <button type="button" data-prompt="example"><span aria-hidden="true">◇</span>用例子解释当前概念</button>
             <button type="button" data-prompt="proof"><span aria-hidden="true">✓</span>检查我的证明过程</button>
             <button type="button" data-prompt="practice"><span aria-hidden="true">→</span>给我一道同类练习</button>

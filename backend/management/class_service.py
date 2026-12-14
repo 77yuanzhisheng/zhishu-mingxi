@@ -9,7 +9,11 @@ from pathlib import Path
 
 from backend.learning.database import connection_scope, init_database
 from backend.learning.models import LearningReport
-from backend.learning.service import MODULE_PREFIXES, build_learning_reports
+from backend.learning.service import (
+    MODULE_PREFIXES,
+    build_learning_reports,
+    get_answer_events,
+)
 from backend.management.auth import (
     require_class,
     require_class_manager,
@@ -22,6 +26,9 @@ from backend.management.models import (
     ClassJoinResponse,
     ClassReportResponse,
     ClassStudent,
+    ClassStudentAnswerEvent,
+    ClassStudentDetailResponse,
+    ClassStudentExamRecord,
     ClassStudentsResponse,
     LearningSummary,
     WeakNodeFrequency,
@@ -184,4 +191,153 @@ def get_class_report(requester_id: int, class_id: int, database_path=None):
         overall_accuracy=round(correct_row["correct"] / total_answers, 4) if total_answers else 0.0,
         weak_nodes=weak_nodes,
         students=students,
+    )
+
+
+def _enrich_answer_events(events, database_path=None):
+    """给答题事件补上题干与参考答案。
+
+    自测练习的题目来自题库解析（不落库），考试的题目来自 exam_questions。
+    两边都查不到时保持 None —— 前端会显示「题目内容未找到」，不凭空补内容。
+    """
+
+    # 延迟导入：practice.router 会连带加载 OCR 依赖，管理端其他接口不必受它影响。
+    try:
+        from backend.practice.router import build_practice_question_index
+
+        practice_index = build_practice_question_index()
+    except Exception:
+        practice_index = {}
+
+    exam_ids = sorted(
+        {
+            int(event.question_id)
+            for event in events
+            if event.question_type == "exam" and str(event.question_id).isdigit()
+        }
+    )
+    exam_index: dict[int, dict] = {}
+    if exam_ids:
+        placeholders = ", ".join("?" for _ in exam_ids)
+        with connection_scope(database_path) as connection:
+            rows = connection.execute(
+                f"""
+                SELECT q.id AS id,
+                       q.content AS content,
+                       q.answer AS answer,
+                       e.title AS exam_title
+                FROM exam_questions q
+                JOIN exams e ON e.id = q.exam_id
+                WHERE q.id IN ({placeholders})
+                """,
+                exam_ids,
+            ).fetchall()
+            exam_index = {int(row["id"]): dict(row) for row in rows}
+
+    enriched = []
+    for event in events:
+        info = None
+        exam_title = None
+        if event.question_type == "exam":
+            source = "exam"
+            if str(event.question_id).isdigit():
+                info = exam_index.get(int(event.question_id))
+                if info:
+                    exam_title = info["exam_title"]
+        else:
+            source = "practice"
+            info = practice_index.get(event.question_id)
+        enriched.append(
+            ClassStudentAnswerEvent(
+                **event.model_dump(),
+                question_content=info["content"] if info else None,
+                correct_answer=info["answer"] if info else None,
+                question_source=source,
+                exam_title=exam_title,
+            )
+        )
+    return enriched
+
+
+def get_class_student_detail(
+    requester_id: int,
+    class_id: int,
+    student_id: int,
+    *,
+    event_limit: int = 20,
+    database_path=None,
+) -> ClassStudentDetailResponse:
+    """教师点开单个学生：个人学情报告 + 最近做题 + 考试记录。
+
+    权限是两层：
+    1. ``require_class_manager``：只有该班老师或 admin 能看；
+    2. 再校验目标学生**确实在这个班**——老师名下有多个班时，不能拿 A 班的
+       class_id 去读 B 班学生的数据。
+
+    报告复用 ``build_learning_reports``（与班级页、学生本人同一段组装代码），
+    所以教师看到的数字与学生本人看到的一致，不会出现两套算法。
+    """
+
+    init_database(database_path)
+    require_class_manager(requester_id, class_id, database_path)
+    limit = max(1, min(int(event_limit), 50))
+    with connection_scope(database_path) as connection:
+        class_row = require_class(connection, class_id)
+        student = require_user(connection, student_id)
+        if student["role"] != "student" or student["class_id"] != class_id:
+            raise ResourceNotFoundError("该学生不在本班级")
+        report = build_learning_reports(
+            connection, [student_id], include_details=True
+        )[student_id]
+        exam_rows = connection.execute(
+            """
+            SELECT e.id AS exam_id,
+                   e.title AS title,
+                   e.total_score AS exam_total,
+                   s.total_score AS score,
+                   s.status AS status,
+                   s.submitted_at AS submitted_at
+            FROM exam_submissions s
+            JOIN exams e ON e.id = s.exam_id
+            WHERE s.user_id = ? AND e.class_id = ?
+            ORDER BY s.submitted_at DESC, s.id DESC
+            LIMIT 10
+            """,
+            (student_id, class_id),
+        ).fetchall()
+
+    events = get_answer_events(
+        student_id, limit=limit, database_path=database_path
+    )
+    answer_events = _enrich_answer_events(events.events, database_path)
+    summary = LearningSummary(
+        practiced_nodes=int(report.summary.get("practiced_nodes", 0)),
+        mastered_nodes=int(report.summary.get("mastered_nodes", 0)),
+        weak_nodes=int(report.summary.get("weak_nodes", 0)),
+        total_answers=int(report.summary.get("total_answers", 0)),
+        overall_accuracy=float(report.summary.get("overall_accuracy", 0.0)),
+    )
+    return ClassStudentDetailResponse(
+        class_id=class_id,
+        class_name=class_row["name"],
+        student=ClassStudent(
+            user_id=student["id"],
+            name=student["name"],
+            role=student["role"],
+            learning_summary=summary,
+        ),
+        report=report,
+        answer_events=answer_events,
+        answer_event_total=events.total,
+        exam_results=[
+            ClassStudentExamRecord(
+                exam_id=row["exam_id"],
+                title=row["title"],
+                score=row["score"],
+                total_score=row["exam_total"],
+                status=row["status"],
+                submitted_at=row["submitted_at"],
+            )
+            for row in exam_rows
+        ],
     )
