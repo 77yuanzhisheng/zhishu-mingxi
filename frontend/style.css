@@ -2767,6 +2767,26 @@ th {
   gap: 8px;
 }
 .workbench-progress-heading a { color: #1262ac; font-size: 13px; }
+.workbench-mastery {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 16px;
+}
+.workbench-mastery h4 { margin: 0; font-size: 15px; }
+.workbench-mastery .workbench-note { margin-top: 3px; }
+.workbench-mastery strong {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: clamp(68px, 10dvh, 100px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--surface) 80%, transparent 82%),
+    conic-gradient(var(--primary) var(--mastery, 0%), #e4edef 0);
+  color: var(--primary-dark);
+  font-size: clamp(17px, 2.4dvh, 24px);
+}
 .workbench-stats { margin: 10px 0 0; }
 .workbench-stats div {
   display: flex;
@@ -2796,12 +2816,80 @@ th {
 .workbench-practice .practice-option:disabled { opacity: 1; cursor: default; }
 .workbench-practice .practice-explanation:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
-@media (min-width: 901px) and (max-height: 760px) {
+/* 只分配学生仪表盘的剩余高度。题目、解析和侧栏各自保留自然内容高度。 */
+@media (min-width: 901px) {
+  .workspace:has(#dashboard.active .student-workbench:not([hidden])) {
+    display: flex;
+    flex-direction: column;
+    padding-block: clamp(20px, 3.5dvh, 36px);
+  }
+  #dashboard.active:has(.student-workbench:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    flex: 1;
+  }
+  .student-workbench {
+    grid-template-columns: minmax(0, 1fr) clamp(270px, 21vw, 360px);
+  }
+  .workbench-study {
+    align-self: stretch;
+    gap: clamp(14px, 3dvh - 6px, 30px);
+  }
+  /* 展开额外教材目录时，限制左栏的弹性增长。 */
+  .student-workbench:has(.workbench-recommendations-more[open]) .workbench-study {
+    min-height: min-content;
+    max-height: 100dvh;
+  }
+  .workbench-study,
+  .workbench-overview,
+  .workbench-practice,
+  #dashboardPractice,
+  .workbench-practice .practice-card {
+    display: flex;
+    flex-direction: column;
+  }
+  .workbench-resume { flex: 1 0 auto; }
+  .workbench-overview,
+  .workbench-practice { flex: 3 0 auto; }
+  .workbench-features,
+  #dashboardPractice,
+  .workbench-practice .practice-card,
+  .workbench-practice .practice-options { flex: 1 0 auto; }
+  .workbench-features,
+  .workbench-practice .practice-options { grid-auto-rows: 1fr; }
+  .workbench-feature { padding-inline: clamp(12px, 1.4vw, 26px); }
+  .workbench-practice .practice-card {
+    padding: clamp(12px, 3dvh - 10px, 26px);
+    gap: clamp(10px, 2dvh - 5px, 18px);
+  }
+  .workbench-practice .practice-option { padding-inline: clamp(10px, 1vw, 20px); }
+  .workbench-progress { padding: clamp(14px, 4dvh - 17px, 24px); }
+  .workbench-stats div { padding-block: clamp(6px, 2dvh - 9px, 14px); }
+  .workbench-activity { margin-top: clamp(12px, 4dvh - 18px, 28px); }
+}
+
+@media (min-width: 901px) and (max-width: 1100px) {
+  .student-workbench { grid-template-columns: minmax(0, 1fr) 252px; gap: 14px; }
+  .workbench-feature { grid-template-columns: 42px minmax(0, 1fr); gap: 8px; padding-inline: 8px; }
+  .workbench-figure { justify-self: center; transform: scale(.7); }
+}
+
+@media (min-width: 901px) and (max-width: 980px) {
+  .workbench-feature { grid-template-columns: 1fr; }
+  .workbench-figure { display: none; }
+  .workbench-resume { padding: 10px; gap: 8px; }
+  .workbench-next { font-size: 14px; }
+  .workbench-practice .practice-option { gap: 6px; padding-inline: 6px; font-size: 14px; }
+}
+
+@media (min-width: 901px) and (max-height: 800px) {
   .workspace:has(#dashboard.active .student-workbench:not([hidden])) { padding-block: 18px 16px; }
   .workspace:has(#dashboard.active .student-workbench:not([hidden])) > .topbar {
     margin-bottom: 14px;
     padding-bottom: 10px;
   }
+  .workbench-study { gap: 12px; }
+  .workbench-practice .practice-explanation { gap: 2px; padding: 8px 12px; font-size: 14px; }
 }
 
 @media (max-width: 760px) {

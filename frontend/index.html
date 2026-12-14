@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>知数明析｜离散数学智学平台</title>
-  <link rel="stylesheet" href="/style.css?v=61">
+  <link rel="stylesheet" href="/style.css?v=62">
   <link rel="stylesheet" href="/xiaoxi-companion.css?v=2">
   <!-- 教师端修复专用样式。写在这里（而非 style.css）是为了不引出第三个 ?v= 版本号，
        避免与其它补丁包的缓存击穿改动相互覆盖。 -->
@@ -343,13 +343,18 @@
               <h3 id="workbenchProgressTitle">学习概览</h3>
               <a href="/learning" data-site-tab="learning">查看学情</a>
             </div>
+            <div class="workbench-mastery">
+              <strong id="dashboardProgress">—</strong>
+              <div>
+                <h4>掌握进度</h4>
+                <p id="dashboardProgressText" class="workbench-note">暂无学情记录</p>
+              </div>
+            </div>
             <dl class="workbench-stats">
               <div><dt>今日学习（估算）</dt><dd id="todayMinutes">0 分钟</dd></div>
               <div><dt>近 7 天答题</dt><dd><span id="weeklyQuestions">0</span> 道</dd></div>
-              <div><dt>掌握进度</dt><dd id="dashboardProgress">—</dd></div>
               <div><dt>薄弱知识点</dt><dd id="dashboardWeakCount">—</dd></div>
             </dl>
-            <p id="dashboardProgressText" class="workbench-note">暂无学情记录</p>
             <p id="dashboardSummary" class="workbench-note" hidden>当前概览来自本设备的学习记录。</p>
 
             <section class="workbench-activity" aria-labelledby="workbenchActivityTitle">
@@ -1097,7 +1102,7 @@
   <script src="/team4-utils.js?v=7"></script>
   <script src="/chat-stream-utils.js?v=1"></script>
   <script defer src="/xiaoxi-companion.js?v=2"></script>
-  <script defer src="/app.js?v=85"></script>
+  <script defer src="/app.js?v=86"></script>
   <script defer src="/course-map.js?v=1"></script>
   <script defer src="/seven-bridges.js?v=2"></script>
 </body>

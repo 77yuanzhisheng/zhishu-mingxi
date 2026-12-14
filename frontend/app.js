@@ -4660,7 +4660,9 @@ function renderDashboard(report = learningState.report) {
   const unlearned = report?.unlearned?.length || 0;
   const total = mastered + weak + unlearned;
   const progress = total ? Math.round((mastered / total) * 100) : 0;
-  document.getElementById("dashboardProgress").textContent = total ? `${progress}%` : "—";
+  const progressRing = document.getElementById("dashboardProgress");
+  progressRing.textContent = total ? `${progress}%` : "—";
+  progressRing.style.setProperty("--mastery", `${progress}%`);
   document.getElementById("dashboardProgressText").textContent = total ? `${mastered}/${total} 个知识点已掌握` : "暂无学情记录";
   document.getElementById("dashboardWeakCount").textContent = total ? weak : "—";
   document.getElementById("dashboardSummary").hidden = !report?.local;
