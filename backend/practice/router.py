@@ -290,7 +290,7 @@ def build_practice_question_index() -> Dict[str, Dict[str, str]]:
     覆盖三类 id：
       - q_bank_*            选择题题库.md
       - q_teacher_*         老师训练题库.json 的填空题（前端转成选择题）
-      - e{exam}_{type}_{n}  老师题库的证明/计算题
+      - e{exam}_{type}_{n}  老师题库的填空/证明/计算题
     只返回题干与参考答案文本；不返回选项顺序（老师题库的干扰项是随机抽取的，
     回看时重排会和学生当时看到的顺序不一致）。
     """
@@ -309,7 +309,7 @@ def build_practice_question_index() -> Dict[str, Dict[str, str]]:
             "answer": answer_text,
         }
     for exam in _load_teacher_exams():
-        for kind in ("proof", "calc"):
+        for kind in ("fill", "proof", "calc"):
             for idx, item in enumerate(exam.get(kind, []), 1):
                 index[f"e{exam['id']}_{kind}_{idx}"] = {
                     "content": item.get("q", ""),

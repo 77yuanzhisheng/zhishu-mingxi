@@ -161,6 +161,14 @@ CREATE TABLE IF NOT EXISTS answer_events (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS answer_question_snapshots (
+    event_id INTEGER PRIMARY KEY,
+    content TEXT NOT NULL,
+    options_json TEXT NOT NULL,
+    correct_answer TEXT NOT NULL,
+    FOREIGN KEY (event_id) REFERENCES answer_events(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS exams (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     class_id INTEGER NOT NULL,
@@ -361,7 +369,7 @@ def _migrate_grading_result_columns(connection: sqlite3.Connection) -> None:
 #    写入时自愈）。真遇到这种情况，把它按回去再重启即可：
 #        python -c "import sqlite3;sqlite3.connect('data/learning.db').execute('PRAGMA user_version = 0')"
 #    改动 SCHEMA_SQL 或任一 _migrate_* 时，必须把 SCHEMA_VERSION 加一。
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 def _apply_schema(connection: sqlite3.Connection) -> None:

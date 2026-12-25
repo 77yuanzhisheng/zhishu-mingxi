@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import logging
 import secrets
 import sqlite3
 import string
@@ -33,6 +35,8 @@ from backend.management.models import (
     LearningSummary,
     WeakNodeFrequency,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def _generate_invite_code(connection, length: int = 6) -> str:
@@ -194,21 +198,12 @@ def get_class_report(requester_id: int, class_id: int, database_path=None):
     )
 
 
-def _enrich_answer_events(events, database_path=None):
-    """给答题事件补上题干与参考答案。
+def _enrich_answer_events(events, class_id: int, database_path=None):
+    """优先读取提交时的题目，旧记录按题号查找。"""
+    if not events:
+        return []
 
-    自测练习的题目来自题库解析（不落库），考试的题目来自 exam_questions。
-    两边都查不到时保持 None —— 前端会显示「题目内容未找到」，不凭空补内容。
-    """
-
-    # 延迟导入：practice.router 会连带加载 OCR 依赖，管理端其他接口不必受它影响。
-    try:
-        from backend.practice.router import build_practice_question_index
-
-        practice_index = build_practice_question_index()
-    except Exception:
-        practice_index = {}
-
+    event_ids = [event.event_id for event in events]
     exam_ids = sorted(
         {
             int(event.question_id)
@@ -217,9 +212,18 @@ def _enrich_answer_events(events, database_path=None):
         }
     )
     exam_index: dict[int, dict] = {}
-    if exam_ids:
-        placeholders = ", ".join("?" for _ in exam_ids)
-        with connection_scope(database_path) as connection:
+    with connection_scope(database_path) as connection:
+        placeholders = ", ".join("?" for _ in event_ids)
+        snapshot_rows = connection.execute(
+            f"""
+            SELECT event_id, content, options_json, correct_answer AS answer
+            FROM answer_question_snapshots
+            WHERE event_id IN ({placeholders})
+            """,
+            event_ids,
+        ).fetchall()
+        if exam_ids:
+            placeholders = ", ".join("?" for _ in exam_ids)
             rows = connection.execute(
                 f"""
                 SELECT q.id AS id,
@@ -228,16 +232,27 @@ def _enrich_answer_events(events, database_path=None):
                        e.title AS exam_title
                 FROM exam_questions q
                 JOIN exams e ON e.id = q.exam_id
-                WHERE q.id IN ({placeholders})
+                WHERE e.class_id = ? AND q.id IN ({placeholders})
                 """,
-                exam_ids,
+                [class_id, *exam_ids],
             ).fetchall()
             exam_index = {int(row["id"]): dict(row) for row in rows}
+
+    snapshots = {row["event_id"]: row for row in snapshot_rows}
+    practice_index = {}
+    if any(event.question_type != "exam" and event.event_id not in snapshots for event in events):
+        try:
+            from backend.practice.router import build_practice_question_index
+
+            practice_index = build_practice_question_index()
+        except Exception:
+            logger.exception("历史练习题库读取失败")
 
     enriched = []
     for event in events:
         info = None
         exam_title = None
+        options = []
         if event.question_type == "exam":
             source = "exam"
             if str(event.question_id).isdigit():
@@ -246,12 +261,17 @@ def _enrich_answer_events(events, database_path=None):
                     exam_title = info["exam_title"]
         else:
             source = "practice"
-            info = practice_index.get(event.question_id)
+            info = snapshots.get(event.event_id)
+            if info is not None:
+                options = json.loads(info["options_json"])
+            else:
+                info = practice_index.get(event.question_id)
         enriched.append(
             ClassStudentAnswerEvent(
                 **event.model_dump(),
                 question_content=info["content"] if info else None,
                 correct_answer=info["answer"] if info else None,
+                question_options=options,
                 question_source=source,
                 exam_title=exam_title,
             )
@@ -265,6 +285,8 @@ def get_class_student_detail(
     student_id: int,
     *,
     event_limit: int = 20,
+    event_offset: int = 0,
+    wrong_only: bool = False,
     database_path=None,
 ) -> ClassStudentDetailResponse:
     """教师点开单个学生：个人学情报告 + 最近做题 + 考试记录。
@@ -307,9 +329,14 @@ def get_class_student_detail(
         ).fetchall()
 
     events = get_answer_events(
-        student_id, limit=limit, database_path=database_path
+        student_id,
+        limit=limit,
+        offset=event_offset,
+        wrong_only=wrong_only,
+        exam_class_id=class_id,
+        database_path=database_path,
     )
-    answer_events = _enrich_answer_events(events.events, database_path)
+    answer_events = _enrich_answer_events(events.events, class_id, database_path)
     summary = LearningSummary(
         practiced_nodes=int(report.summary.get("practiced_nodes", 0)),
         mastered_nodes=int(report.summary.get("mastered_nodes", 0)),

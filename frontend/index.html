@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>知数明析｜离散数学智学平台</title>
-  <link rel="stylesheet" href="/style.css?v=63">
+  <link rel="stylesheet" href="/style.css?v=64">
   <link rel="stylesheet" href="/xiaoxi-companion.css?v=2">
   <!-- 教师端修复专用样式。写在这里（而非 style.css）是为了不引出第三个 ?v= 版本号，
        避免与其它补丁包的缓存击穿改动相互覆盖。 -->
@@ -1057,6 +1057,19 @@
           <article><span>薄弱知识点</span><strong id="studentDetailWeakCount">--</strong></article>
         </div>
 
+        <section class="student-detail-section" aria-labelledby="studentDetailEventsHeading">
+          <div class="student-detail-section-head student-detail-event-controls">
+            <h4 id="studentDetailEventsHeading">逐题作答</h4>
+            <label><input id="studentDetailWrongOnly" type="checkbox"> 仅看错题</label>
+          </div>
+          <p id="studentDetailEventTotal" class="muted-line" aria-live="polite"></p>
+          <div id="studentDetailEvents" class="student-detail-list empty-state">暂无做题记录。</div>
+          <div id="studentDetailEventPager" class="student-detail-event-controls" hidden>
+            <button id="studentDetailEventPrev" class="ghost-button" type="button">上一页</button>
+            <button id="studentDetailEventNext" class="ghost-button" type="button">下一页</button>
+          </div>
+        </section>
+
         <section class="student-detail-section">
           <h4>模块掌握度</h4>
           <div id="studentDetailRadar" class="student-detail-radar"></div>
@@ -1065,14 +1078,6 @@
         <section class="student-detail-section">
           <h4>知识点掌握</h4>
           <div id="studentDetailNodes" class="student-detail-list empty-state">暂无数据。</div>
-        </section>
-
-        <section class="student-detail-section">
-          <div class="student-detail-section-head">
-            <h4>最近做题</h4>
-            <span id="studentDetailEventTotal" class="muted-line"></span>
-          </div>
-          <div id="studentDetailEvents" class="student-detail-list empty-state">暂无做题记录。</div>
         </section>
 
         <section class="student-detail-section">
@@ -1110,7 +1115,7 @@
   <script src="/team4-utils.js?v=7"></script>
   <script src="/chat-stream-utils.js?v=1"></script>
   <script defer src="/xiaoxi-companion.js?v=3"></script>
-  <script defer src="/app.js?v=87"></script>
+  <script defer src="/app.js?v=88"></script>
   <script defer src="/course-map.js?v=2"></script>
   <script defer src="/seven-bridges.js?v=2"></script>
 </body>

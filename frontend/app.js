@@ -113,6 +113,9 @@ const studentDetailState = {
   chart: null,
   requestToken: null,
   trigger: null,
+  eventOffset: 0,
+  eventCount: 0,
+  wrongOnly: false,
 };
 // 教师端班级学情总览的状态（与学生端的 learningState 平行，互不影响）
 const teacherState = { chart: null };
@@ -799,6 +802,15 @@ document.getElementById("rosterSearch").addEventListener("input", (event) => {
 for (const id of ["studentDetailClose", "studentDetailCloseBottom"]) {
   document.getElementById(id).addEventListener("click", closeStudentDetail);
 }
+document.getElementById("studentDetailWrongOnly").addEventListener("change", (event) => {
+  loadStudentDetailEvents(0, event.currentTarget.checked);
+});
+document.getElementById("studentDetailEventPrev").addEventListener("click", () => {
+  loadStudentDetailEvents(Math.max(0, studentDetailState.eventOffset - STUDENT_DETAIL_PAGE_SIZE));
+});
+document.getElementById("studentDetailEventNext").addEventListener("click", () => {
+  loadStudentDetailEvents(studentDetailState.eventOffset + studentDetailState.eventCount);
+});
 document.getElementById("classStudentList").addEventListener("click", handleStudentReportClick);
 document.getElementById("studentDetailOverlay")?.addEventListener("click", (event) => {
   if (event.target === event.currentTarget) closeStudentDetail();
@@ -4474,6 +4486,17 @@ async function submitProofAnswer(questionId) {
     renderPracticeList();
   }
 }
+function practiceQuestionSnapshot(question) {
+  const content = String(question.question ?? "").trim().slice(0, 20000);
+  if (!content) return null;
+  const options = Array.isArray(question.options) ? question.options : [];
+  return {
+    content,
+    options: options.slice(0, 12).map((option) => String(option).slice(0, 5000)),
+    correct_answer: String(options.length ? options[question.answer] ?? "" : question.answer ?? "").slice(0, 20000),
+  };
+}
+
 async function reportPracticeEvent(question, isCorrect, answerText, questionType, durationMs = null) {
   // 统一上报做题事件（供学情统计：搜索/问答/答题全维度评估掌握度）
   try {
@@ -4486,6 +4509,7 @@ async function reportPracticeEvent(question, isCorrect, answerText, questionType
       is_correct: isCorrect,
       duration_ms: durationMs,
       answer_text: answerText,
+      question_snapshot: practiceQuestionSnapshot(question),
     });
     if (!response.ok) throw new Error("events failed");
   } catch (error) {
@@ -4525,18 +4549,7 @@ async function submitPracticeAnswer(questionId, selectedIndex) {
     console.warn("保存本地答题记录失败:", error);
   }
 
-  try {
-    const response = await postJson("/api/learning/update-mastery", {
-      user_id: getCurrentUserId(),
-      node_id: question.nodeId,
-      correct: isCorrect,
-    });
-    if (!response.ok) throw new Error("答题事件记录失败");
-  } catch (error) {
-    console.warn("更新选择题掌握度失败:", error);
-  }
-  // 同步写入学情事件（填空题/批阅题已上报，选择题补齐：供 path/report/时间线使用）
-  // 记录所选选项文本，教师回看时才能看到「学生选了什么」，而不只是对/错。
+  // 学情事件接口在同一事务内记录选项和更新掌握度。
   const selectedText = Array.isArray(question.options) && question.options[selectedIndex] !== undefined
     ? `${String.fromCharCode(65 + selectedIndex)}. ${question.options[selectedIndex]}`
     : "";
@@ -5821,7 +5834,43 @@ function renderStudentReports(reports) {
 }
 
 // ==================== 教师端：学生个人学情抽屉 ====================
-// 班级与学情：点学生 → 个人报告 + 最近做题 + 考试记录。
+const STUDENT_DETAIL_PAGE_SIZE = 20;
+
+function studentDetailReportUrl(offset = 0, wrongOnly = false) {
+  const query = new URLSearchParams({
+    requester_id: getCurrentUserId(),
+    event_offset: offset,
+    wrong_only: wrongOnly,
+  });
+  return `/api/class/${studentDetailState.classId}/students/${studentDetailState.userId}/report?${query}`;
+}
+
+async function loadStudentDetailEvents(offset, wrongOnly = studentDetailState.wrongOnly) {
+  const { requestToken } = studentDetailState;
+  if (!requestToken) return;
+  const filter = document.getElementById("studentDetailWrongOnly");
+  const previous = document.getElementById("studentDetailEventPrev");
+  const next = document.getElementById("studentDetailEventNext");
+  const previousDisabled = previous.disabled;
+  const nextDisabled = next.disabled;
+  filter.disabled = previous.disabled = next.disabled = true;
+  setTextById("studentDetailEventTotal", "正在读取作答记录…");
+  try {
+    const data = await fetchApiJson(studentDetailReportUrl(offset, wrongOnly));
+    if (studentDetailState.requestToken !== requestToken) return;
+    studentDetailState.eventOffset = offset;
+    studentDetailState.wrongOnly = wrongOnly;
+    renderStudentDetailEvents(data);
+  } catch (error) {
+    if (studentDetailState.requestToken !== requestToken) return;
+    filter.checked = studentDetailState.wrongOnly;
+    previous.disabled = previousDisabled;
+    next.disabled = nextDisabled;
+    setTextById("studentDetailEventTotal", `读取作答记录失败：${error.message}`);
+  } finally {
+    if (studentDetailState.requestToken === requestToken) filter.disabled = false;
+  }
+}
 
 function handleStudentReportClick(event) {
   const row = event.target.closest?.("[data-student-id]");
@@ -5839,6 +5888,11 @@ async function openStudentDetail(userId, name = "") {
 
   studentDetailState.classId = classId;
   studentDetailState.userId = userId;
+  studentDetailState.eventOffset = 0;
+  studentDetailState.eventCount = 0;
+  studentDetailState.wrongOnly = false;
+  const filter = document.getElementById("studentDetailWrongOnly");
+  filter.checked = filter.disabled = false;
   studentDetailState.requestToken = Symbol("studentDetail");
   const token = studentDetailState.requestToken;
 
@@ -5859,7 +5913,7 @@ async function openStudentDetail(userId, name = "") {
 
   try {
     const data = await fetchApiJson(
-      `/api/class/${classId}/students/${userId}/report?requester_id=${getCurrentUserId()}`
+      studentDetailReportUrl()
     );
     if (studentDetailState.requestToken !== token) return;
     if (body) body.hidden = false;
@@ -6009,13 +6063,20 @@ function renderStudentDetailEvents(data) {
   if (!target) return;
   const events = Array.isArray(data.answer_events) ? data.answer_events : [];
   const total = Number(data.answer_event_total ?? events.length);
+  const { eventOffset, wrongOnly } = studentDetailState;
+  studentDetailState.eventCount = events.length;
+  document.getElementById("studentDetailEventPager").hidden = eventOffset === 0 && total <= events.length;
+  document.getElementById("studentDetailEventPrev").disabled = eventOffset === 0;
+  document.getElementById("studentDetailEventNext").disabled = eventOffset + events.length >= total || !events.length;
   setTextById(
     "studentDetailEventTotal",
-    `共 ${total} 条，显示最近 ${events.length} 条 · 点击任意一条展开题目与作答`
+    events.length ? `共 ${total} 条，显示第 ${eventOffset + 1}–${eventOffset + events.length} 条 · 点击题目展开` : ""
   );
   if (!events.length) {
     target.className = "student-detail-list empty-state";
-    target.textContent = "该生暂无做题记录。自测练习与考试中的作答会汇总到这里。";
+    target.textContent = wrongOnly
+      ? "暂无已判错的作答。待判题目可在全部记录中查看。"
+      : "该生暂无做题记录。自测练习与本班考试的作答会汇总到这里。";
     return;
   }
   const typeLabels = { single: "选择题", fill: "填空题", calc: "计算题", proof: "证明题", exam: "考试" };
@@ -6031,11 +6092,8 @@ function renderStudentDetailEvents(data) {
     const badge = item.is_correct === true ? "mastered" : item.is_correct === false ? "weak" : "learning";
     const seconds = Number(item.duration_ms) > 0 ? ` · 用时 ${Math.round(Number(item.duration_ms) / 1000)} 秒` : "";
     const answerText = String(item.answer_text || "").trim();
-    const answerFallback = item.question_type === "single"
-      ? "历史记录未保存选项（该功能上线前的答题）"
-      : "未填写作答";
-    const contentText = String(item.question_content || "").trim()
-      || "题目内容未找到（可能来自内置兜底题或题库已更新）";
+    const answerFallback = item.question_type === "exam" ? "未填写作答" : "未保存作答内容";
+    const contentText = String(item.question_content || "").trim();
     let sourceLabel = "自测练习";
     if (item.question_source === "exam") {
       sourceLabel = `考试${item.exam_title ? `：${item.exam_title}` : ""}`;
@@ -6043,19 +6101,24 @@ function renderStudentDetailEvents(data) {
       sourceLabel = "来源未知";
     }
     const correctAnswerText = String(item.correct_answer || "").trim();
+    const optionLines = Array.isArray(item.question_options) && item.question_options.length
+      ? item.question_options.map((option, index) => `${String.fromCharCode(65 + index)}. ${option}`).join("\n")
+      : "";
     return `<details class="student-detail-event">
       <summary>
-        <div class="student-detail-event-head"><strong>${escapeHtml(studentDetailNodeName(item.node_id))}</strong><span>${typeLabels[item.question_type] || item.question_type || "练习"} · ${escapeHtml(formatDateTime(item.created_at))}${seconds}</span></div>
+        <div class="student-detail-event-head"><strong class="student-detail-question-preview">${escapeHtml(contentText || "题干未保存")}</strong><span>${escapeHtml(typeLabels[item.question_type] || "练习")} · ${escapeHtml(studentDetailNodeName(item.node_id))} · ${escapeHtml(formatDateTime(item.created_at))}${seconds}</span></div>
         <span class="mastery-badge ${badge}">${correct}</span>
       </summary>
       <div class="student-detail-event-body">
-        <p><b>题目</b>${detailText(contentText, "")}</p>
+        <p><b>题目</b>${detailText(contentText, `原题无法从历史记录恢复（题号 ${item.question_id || "未知"}）`)}</p>
+        ${optionLines ? `<p><b>选项</b>${detailText(optionLines, "")}</p>` : ""}
         <p><b>学生作答</b>${detailText(answerText, answerFallback)}</p>
         ${correctAnswerText ? `<p><b>参考答案</b>${detailText(correctAnswerText, "")}</p>` : ""}
         <p class="student-detail-event-source">${escapeHtml(sourceLabel)}</p>
       </div>
     </details>`;
   }).join("");
+  typesetMath(target);
 }
 
 function renderStudentDetailExams(data) {
@@ -7336,6 +7399,10 @@ async function recordGradingEvent(result, payload) {
     is_correct: maxScore ? normalized.score / maxScore >= 0.6 : null,
     duration_ms: Math.max(0, Date.now() - gradingState.startedAt),
     answer_text: payload.student_answer,
+    question_snapshot: practiceQuestionSnapshot({
+      question: payload.question,
+      answer: payload.reference_answer,
+    }),
   };
   try {
     const response = await postJson("/api/learning/events", eventPayload);

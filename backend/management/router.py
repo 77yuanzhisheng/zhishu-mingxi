@@ -180,6 +180,8 @@ def class_student_detail_endpoint(
     class_id: int,
     student_id: int,
     requester_id: int | None = Query(None, gt=0, description="已废弃：以 token 身份为准"),
+    event_offset: int = Query(0, ge=0),
+    wrong_only: bool = Query(False),
     user: AuthUser = Depends(require_teacher),
 ):
     """教师点开单个学生：个人学情 + 最近做题 + 考试记录。
@@ -191,7 +193,9 @@ def class_student_detail_endpoint(
 
     actor = resolve_actor(user, requester_id, what="requester_id")
     try:
-        return get_class_student_detail(actor, class_id, student_id)
+        return get_class_student_detail(
+            actor, class_id, student_id, event_offset=event_offset, wrong_only=wrong_only
+        )
     except ManagementError as exc:
         _raise_http(exc)
 

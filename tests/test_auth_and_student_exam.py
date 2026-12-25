@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from backend.auth.router import router as auth_router
 from backend.learning.database import connection_scope, init_database
+from backend.learning.router import router as learning_router
 from backend.learning.service import create_user
 from backend.management.class_service import create_class, join_class
 from backend.management.exam_service import generate_exam, submit_exam
@@ -25,6 +26,7 @@ def client_and_database(tmp_path, monkeypatch):
     monkeypatch.setenv("AUTH_JWT_EXPIRE_MINUTES", "60")
     app = FastAPI()
     app.include_router(auth_router)
+    app.include_router(learning_router)
     app.include_router(management_router)
     return TestClient(app), database_path
 
@@ -152,7 +154,7 @@ def test_student_exam_list_submission_state_and_safe_detail(
 
     monkeypatch.setattr(
         "backend.management.exam_service.recommend_exam_questions",
-        lambda node_ids, count: [
+        lambda node_ids, count, question_types: [
             {
                 "node_id": "pl_03_01",
                 "type": "选择题",
@@ -190,6 +192,87 @@ def test_student_exam_list_submission_state_and_safe_detail(
     after = client.get(f"/api/exam/student/{student_id}", headers=student_headers)
     assert after.status_code == 200
     assert after.json()[0]["submitted"] is True
+
+    report_url = f"/api/class/{class_info.class_id}/students/{student_id}/report"
+    teacher_headers = {"Authorization": f"Bearer {teacher['token']}"}
+    attempts = client.get(report_url, headers=teacher_headers).json()["answer_events"]
+    assert len(attempts) == 1
+    assert attempts[0]["question_content"] == "测试题目"
+    assert attempts[0]["exam_title"] == "学生端考试"
+    assert attempts[0]["is_correct"] is True
+
+    # 换班后，新班的教师看不到旧班级考试原题。
+    other = register(client, "other-exam-teacher", "teacher").json()
+    other_id = other["user"]["user_id"]
+    with connection_scope(database_path) as connection:
+        connection.execute("UPDATE users SET teacher_status = 'approved' WHERE id = ?", (other_id,))
+    other_class = create_class(other_id, "新考试班", database_path)
+    with connection_scope(database_path) as connection:
+        connection.execute("UPDATE users SET class_id = ? WHERE id = ?", (other_class.class_id, student_id))
+    new_report = client.get(
+        f"/api/class/{other_class.class_id}/students/{student_id}/report",
+        headers={"Authorization": f"Bearer {other['token']}"},
+    )
+    assert new_report.status_code == 200
+    assert new_report.json()["answer_events"] == []
+
+
+def test_teacher_can_filter_student_attempts_and_read_original_questions(client_and_database, monkeypatch):
+    client, database_path = client_and_database
+    teacher = register(client, "attempt-teacher", "teacher").json()
+    student = register(client, "attempt-student").json()
+    teacher_id = teacher["user"]["user_id"]
+    student_id = student["user"]["user_id"]
+    with connection_scope(database_path) as connection:
+        connection.execute("UPDATE users SET teacher_status = 'approved' WHERE id = ?", (teacher_id,))
+        # 模拟升级前的数据库，验证新增表由初始化补建。
+        connection.execute("DROP TABLE answer_question_snapshots")
+        connection.execute("PRAGMA user_version = 1")
+    classroom = create_class(teacher_id, "练习班", database_path)
+    join_class(student_id, classroom.invite_code, database_path)
+    student_headers = {"Authorization": f"Bearer {student['token']}"}
+    teacher_headers = {"Authorization": f"Bearer {teacher['token']}"}
+    monkeypatch.setattr("backend.practice.router.parse_quiz_bank_md", lambda: [])
+    monkeypatch.setattr("backend.practice.router.load_teacher_fill_questions", lambda: [])
+    monkeypatch.setattr(
+        "backend.practice.router._load_teacher_exams",
+        lambda: [{"id": 1, "fill": [{"q": "原填空题", "a": "12"}]}],
+    )
+    base = {"user_id": student_id, "module": "命题逻辑", "node_id": "pl_02_02"}
+    fill = {"question_id": "e1_fill_1", "question_type": "fill", "is_correct": False, "answer_text": "11"}
+    choice = {
+        "question_id": "fallback-choice",
+        "question_type": "single",
+        "is_correct": False,
+        "answer_text": "B. 第二项",
+        "question_snapshot": {
+            "content": "学生做题时的题干",
+            "options": ["第一项", "第二项"],
+            "correct_answer": "第一项",
+        },
+    }
+    event_url = "/api/learning/events"
+    assert client.post(event_url, json={**base, **choice}).status_code == 401
+    assert client.post(event_url, json={**base, **choice}, headers=teacher_headers).status_code == 403
+    assert client.post(event_url, json={**base, **fill}, headers=student_headers).status_code == 200
+    assert client.post(event_url, json={**base, **choice}, headers=student_headers).status_code == 200
+    assert client.post(
+        event_url, json={**base, **fill, "is_correct": None}, headers=student_headers
+    ).status_code == 200
+    path = f"/api/class/{classroom.class_id}/students/{student_id}/report"
+    assert client.get(path, headers=student_headers).status_code == 403
+    wrong = client.get(path, params={"wrong_only": True}, headers=teacher_headers).json()
+    assert wrong["answer_event_total"] == 2
+    latest, previous = wrong["answer_events"]
+    assert latest["question_content"] == "学生做题时的题干"
+    assert latest["question_options"] == ["第一项", "第二项"]
+    assert latest["correct_answer"] == "第一项"
+    assert latest["answer_text"] == "B. 第二项"
+    assert previous["question_content"] == "原填空题"
+    assert previous["correct_answer"] == "12"
+    assert client.get(path, headers=teacher_headers).json()["answer_event_total"] == 3
+    page = client.get(path, params={"event_offset": 1, "wrong_only": True}, headers=teacher_headers).json()
+    assert page["answer_events"] == [previous]
 
 
 def test_student_exam_list_validates_self_and_student_role(client_and_database):

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -125,6 +125,12 @@ AnswerQuestionType = Literal["single", "fill", "calc", "proof", "exam"]
 AbilityLevel = Literal["未评估", "优秀", "良好", "及格", "薄弱"]
 
 
+class AnswerQuestionSnapshot(BaseModel):
+    content: str = Field(min_length=1, max_length=20000)
+    options: list[Annotated[str, Field(max_length=5000)]] = Field(default_factory=list, max_length=12)
+    correct_answer: str = Field(default="", max_length=20000)
+
+
 class AnswerEventCreate(BaseModel):
     model_config = ConfigDict(
         json_schema_extra={
@@ -149,6 +155,7 @@ class AnswerEventCreate(BaseModel):
     is_correct: bool | None = None
     duration_ms: int | None = Field(default=None, ge=0)
     answer_text: str = Field(default="", max_length=10000)
+    question_snapshot: AnswerQuestionSnapshot | None = None
 
     @field_validator("question_id", "module", "node_id")
     @classmethod

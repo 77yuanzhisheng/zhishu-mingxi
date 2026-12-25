@@ -18,6 +18,7 @@ from backend.learning.models import (
     AbilityWeakNode,
     AnswerEvent,
     AnswerEventsResponse,
+    AnswerQuestionSnapshot,
     AnswerQuestionType,
     CompanionDurationAdvice,
     CompanionSource,
@@ -238,6 +239,7 @@ def create_answer_event(
     answer_text: str,
     database_path: str | Path | None = None,
     created_at: datetime | str | None = None,
+    question_snapshot: AnswerQuestionSnapshot | None = None,
 ) -> AnswerEvent:
     """Record self-practice and update mastery when the result is known."""
 
@@ -255,6 +257,20 @@ def create_answer_event(
             answer_text=answer_text,
             created_at=created_at,
         )
+        if question_snapshot is not None:
+            connection.execute(
+                """
+                INSERT INTO answer_question_snapshots
+                    (event_id, content, options_json, correct_answer)
+                VALUES (?, ?, ?, ?)
+                """,
+                (
+                    event.event_id,
+                    question_snapshot.content,
+                    json.dumps(question_snapshot.options, ensure_ascii=False),
+                    question_snapshot.correct_answer,
+                ),
+            )
         return event
 
 
@@ -267,6 +283,8 @@ def get_answer_events(
     node_id: str | None = None,
     start_time: datetime | None = None,
     end_time: datetime | None = None,
+    wrong_only: bool = False,
+    exam_class_id: int | None = None,
     database_path: str | Path | None = None,
 ) -> AnswerEventsResponse:
     """Return a filtered, reverse-chronological answer-event timeline."""
@@ -280,6 +298,23 @@ def get_answer_events(
     init_database(database_path)
     filters = ["user_id = ?"]
     parameters: list[object] = [user_id]
+    if wrong_only:
+        filters.append("is_correct = 0")
+    if exam_class_id is not None:
+        filters.append("""
+            (question_type <> 'exam' OR EXISTS (
+                SELECT 1
+                FROM exam_questions q
+                JOIN exams e ON e.id = q.exam_id
+                JOIN exam_answers a ON a.question_id = q.id
+                JOIN exam_submissions s ON s.id = a.submission_id
+                WHERE q.id = CAST(answer_events.question_id AS INTEGER)
+                  AND CAST(q.id AS TEXT) = answer_events.question_id
+                  AND e.class_id = ?
+                  AND s.user_id = answer_events.user_id
+            ))
+        """)
+        parameters.append(exam_class_id)
     if question_type:
         filters.append("question_type = ?")
         parameters.append(question_type)

@@ -4673,6 +4673,41 @@ th {
   overflow-wrap: anywhere;
 }
 
+.student-detail-question-preview {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.student-detail-event-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.student-detail-event-controls[hidden] {
+  display: none;
+}
+
+.student-detail-event-controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.student-detail-event-controls input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--primary);
+}
+
 .student-detail-event-head span {
   color: var(--muted);
   font-size: 12px;

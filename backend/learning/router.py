@@ -2,7 +2,10 @@
 
 from datetime import datetime
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.security import HTTPAuthorizationCredentials
+
+from backend.auth.dependencies import bearer_scheme, ensure_self, get_current_user
 
 from backend.learning.path_router import router as path_router
 from backend.learning.models import (
@@ -37,9 +40,19 @@ router.include_router(path_router)
     response_model=AnswerEvent,
     summary="记录做题结果，并在已判定时更新掌握度",
 )
-def create_answer_event_endpoint(request: AnswerEventCreate) -> AnswerEvent:
+def create_answer_event_endpoint(
+    request: AnswerEventCreate,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> AnswerEvent:
+    if request.question_type == "exam":
+        raise HTTPException(status_code=422, detail="考试作答请通过交卷接口提交")
+    if request.question_snapshot is not None:
+        ensure_self(get_current_user(credentials), request.user_id)
     try:
-        return create_answer_event(**request.model_dump())
+        return create_answer_event(
+            **request.model_dump(exclude={"question_snapshot"}),
+            question_snapshot=request.question_snapshot,
+        )
     except UserNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
